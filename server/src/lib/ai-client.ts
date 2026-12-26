@@ -1164,11 +1164,7 @@ export async function generateVoiceTutorTurn(params: {
         messages: [
           {
             role: 'system',
-            content: VOICE_TUTOR_CONFIG.buildSystemPrompt(
-              params.userLevel,
-              params.memoryContext,
-              params.speechLang
-            )
+            content: VOICE_TUTOR_CONFIG.buildSystemPrompt(params.userLevel, params.memoryContext)
           },
           ...trimmedHistory
         ]
