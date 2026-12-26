@@ -1,4 +1,11 @@
-export type ChineseVoiceMode = 'female' | 'male' | 'dialogue' | 'vi' | 'bilingual';
+export type ChineseVoiceMode =
+  | 'female'
+  | 'male'
+  | 'dialogue'
+  | 'vi'
+  | 'vi_male'
+  | 'bilingual'
+  | 'bilingual_male';
 
 export interface SpeakOptions {
   voice?: ChineseVoiceMode;
@@ -260,7 +267,9 @@ function speakBrowserFallback(text: string, rate: number, opts?: SpeakOptions): 
     const u = new SpeechSynthesisUtterance(text);
     const preferVi =
       opts?.voice === 'vi' ||
-      (opts?.voice === 'bilingual' && !/^[\u4e00-\u9fff\s，。？！、；：“”‘’]+$/.test(text.trim()));
+      opts?.voice === 'vi_male' ||
+      ((opts?.voice === 'bilingual' || opts?.voice === 'bilingual_male') &&
+        !/^[\u4e00-\u9fff\s，。？！、；：“”‘’]+$/.test(text.trim()));
     u.lang = preferVi ? 'vi-VN' : 'zh-CN';
     u.rate = rate;
     const voices = window.speechSynthesis.getVoices();

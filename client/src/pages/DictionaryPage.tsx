@@ -245,7 +245,20 @@ export function DictionaryPage() {
   const [history, setHistory] = useState<HistoryRecord[]>(() => loadHistory());
   const [copiedWord, setCopiedWord] = useState<string | null>(null);
   const [savingVocabId, setSavingVocabId] = useState<number | null>(null);
-  const [voiceGender, setVoiceGender] = useState<'female' | 'male'>('female');
+  const [voiceGender, setVoiceGender] = useState<'female' | 'male'>(() => {
+    try {
+      return localStorage.getItem('hanyuai_voice_gender') === 'male' ? 'male' : 'female';
+    } catch {
+      return 'female';
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('hanyuai_voice_gender', voiceGender);
+    } catch {
+      // ignore
+    }
+  }, [voiceGender]);
   const lookupSeqRef = useRef(0);
 
   const performLookup = async (

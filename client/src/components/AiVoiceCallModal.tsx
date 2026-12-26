@@ -58,6 +58,17 @@ export interface VoiceTurnResponse {
 
 type VoicePhase = 'idle' | 'listening' | 'thinking' | 'speaking';
 type SpeechInputLang = 'vi-VN' | 'zh-CN';
+type VoiceGender = 'female' | 'male';
+
+const VOICE_GENDER_STORAGE_KEY = 'hanyuai_voice_gender';
+
+function readStoredVoiceGender(): VoiceGender {
+  try {
+    return localStorage.getItem(VOICE_GENDER_STORAGE_KEY) === 'male' ? 'male' : 'female';
+  } catch {
+    return 'female';
+  }
+}
 
 function formatCallTime(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -82,6 +93,7 @@ export function AiVoiceCallModal({
 }) {
   const [phase, setPhase] = useState<VoicePhase>('idle');
   const [speechLang, setSpeechLang] = useState<SpeechInputLang>('vi-VN');
+  const [voiceGender, setVoiceGender] = useState<VoiceGender>(readStoredVoiceGender);
   const [callSeconds, setCallSeconds] = useState(0);
   const [speechRate, setSpeechRate] = useState<0.8 | 1>(1);
   const [showSubtitles, setShowSubtitles] = useState(true);
@@ -95,6 +107,7 @@ export function AiVoiceCallModal({
     vi: string;
     speakText: string;
     audioClips?: string[];
+    audioGender?: VoiceGender;
     isChinesePractice?: boolean;
     score?: number;
     strengthNote?: string;
@@ -112,6 +125,7 @@ export function AiVoiceCallModal({
   const autoHandsFreeRef = useRef(autoHandsFree);
   const speechRateRef = useRef(speechRate);
   const speechLangRef = useRef<SpeechInputLang>(speechLang);
+  const voiceGenderRef = useRef<VoiceGender>(voiceGender);
   const resumeTimerRef = useRef<number | null>(null);
   const submittingRef = useRef(false);
 
@@ -120,6 +134,12 @@ export function AiVoiceCallModal({
   autoHandsFreeRef.current = autoHandsFree;
   speechRateRef.current = speechRate;
   speechLangRef.current = speechLang;
+  voiceGenderRef.current = voiceGender;
+
+  const bilingualVoiceFor = (g: VoiceGender): ChineseVoiceMode =>
+    g === 'male' ? 'bilingual_male' : 'bilingual';
+  const viVoiceFor = (g: VoiceGender): ChineseVoiceMode => (g === 'male' ? 'vi_male' : 'vi');
+  const zhVoiceFor = (g: VoiceGender): ChineseVoiceMode => (g === 'male' ? 'male' : 'female');
 
   const clearTimers = () => {
     if (resumeTimerRef.current) {
@@ -248,16 +268,19 @@ export function AiVoiceCallModal({
       }
     };
 
-    if (clips.length > 0 && (params.voiceMode || 'bilingual') === 'bilingual') {
+    const targetMode = params.voiceMode || bilingualVoiceFor(voiceGenderRef.current);
+    const isBilingualMode = targetMode === 'bilingual' || targetMode === 'bilingual_male';
+
+    if (clips.length > 0 && isBilingualMode) {
       playAudioClips(clips, {
-        voice: 'bilingual',
+        voice: targetMode,
         fallbackText: clean,
         rate: speechRateRef.current,
         ...commonCallbacks
       });
     } else {
       speakChinese(clean, speechRateRef.current, {
-        voice: params.voiceMode || 'bilingual',
+        voice: targetMode,
         ...commonCallbacks
       });
     }
@@ -276,13 +299,15 @@ export function AiVoiceCallModal({
     setPhase('thinking');
 
     try {
+      const currentGender = voiceGenderRef.current;
       const res = await apiFetch<VoiceTurnResponse>('/ai/voice-turn', {
         method: 'POST',
         body: JSON.stringify({
           ...(sessionId ? { sessionId } : {}),
           transcript: clean,
           speechLang: usedLang || speechLangRef.current,
-          speechRate: speechRateRef.current
+          speechRate: speechRateRef.current,
+          voiceGender: currentGender
         })
       });
 
@@ -296,6 +321,7 @@ export function AiVoiceCallModal({
         vi: res.replyVi,
         speakText: spokenOut,
         audioClips: res.audioClips,
+        audioGender: currentGender,
         isChinesePractice: res.isChinesePractice,
         score: res.turnScore,
         strengthNote: res.strengthNote
@@ -321,7 +347,7 @@ export function AiVoiceCallModal({
         spokenText: spokenOut,
         audioClips: res.audioClips,
         listenAfter: true,
-        voiceMode: 'bilingual'
+        voiceMode: bilingualVoiceFor(currentGender)
       });
     } catch (err: any) {
       submittingRef.current = false;
@@ -337,6 +363,18 @@ export function AiVoiceCallModal({
     speechLangRef.current = nextLang;
     if (phaseRef.current === 'listening') {
       startListeningTurn(nextLang);
+    }
+  };
+
+  const handleToggleVoiceGender = () => {
+    unlockAudioPlayback();
+    const next: VoiceGender = voiceGender === 'female' ? 'male' : 'female';
+    setVoiceGender(next);
+    voiceGenderRef.current = next;
+    try {
+      localStorage.setItem(VOICE_GENDER_STORAGE_KEY, next);
+    } catch {
+      // ignore storage errors
     }
   };
 
@@ -368,7 +406,7 @@ export function AiVoiceCallModal({
     playTutorAudio({
       spokenText: greeting.speakText,
       listenAfter: true,
-      voiceMode: 'vi'
+      voiceMode: viVoiceFor(voiceGenderRef.current)
     });
 
     const timer = window.setInterval(() => {
@@ -454,6 +492,14 @@ export function AiVoiceCallModal({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={handleToggleVoiceGender}
+            title="Đổi giọng Gia sư AI (Nữ / Nam)"
+            className="px-2.5 h-8 rounded-full bg-white/10 hover:bg-white/15 border border-white/10 text-[11px] font-bold transition"
+          >
+            {voiceGender === 'male' ? 'Giọng Nam' : 'Giọng Nữ'}
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -578,9 +624,9 @@ export function AiVoiceCallModal({
                   unlockAudioPlayback();
                   playTutorAudio({
                     spokenText: lastReply.speakText,
-                    audioClips: lastReply.audioClips,
+                    audioClips: lastReply.audioGender === voiceGender ? lastReply.audioClips : undefined,
                     listenAfter: true,
-                    voiceMode: 'bilingual'
+                    voiceMode: bilingualVoiceFor(voiceGender)
                   });
                 }}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-amber-400 text-lacquer text-xs font-extrabold shadow-lg hover:bg-amber-300 active:scale-95 transition"
@@ -636,7 +682,7 @@ export function AiVoiceCallModal({
                         playTutorAudio({
                           spokenText: err.correction,
                           listenAfter: false,
-                          voiceMode: 'female'
+                          voiceMode: zhVoiceFor(voiceGender)
                         });
                       }}
                       title="Nghe cách nói chuẩn"
@@ -693,9 +739,9 @@ export function AiVoiceCallModal({
                   unlockAudioPlayback();
                   playTutorAudio({
                     spokenText: lastReply.speakText,
-                    audioClips: lastReply.audioClips,
+                    audioClips: lastReply.audioGender === voiceGender ? lastReply.audioClips : undefined,
                     listenAfter: false,
-                    voiceMode: 'bilingual'
+                    voiceMode: bilingualVoiceFor(voiceGender)
                   });
                 }}
                 className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-bold text-slate-100 transition"
@@ -710,7 +756,7 @@ export function AiVoiceCallModal({
                     playTutorAudio({
                       spokenText: lastReply.hanzi,
                       listenAfter: false,
-                      voiceMode: 'female'
+                      voiceMode: zhVoiceFor(voiceGender)
                     });
                   }}
                   className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-indigo-500/25 hover:bg-indigo-500/35 border border-indigo-400/35 text-[11px] font-bold text-indigo-100 transition"
