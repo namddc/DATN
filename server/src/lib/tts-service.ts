@@ -48,17 +48,31 @@ async function pruneTtsCacheIfNeeded(): Promise<void> {
 }
 
 export type TtsGender = 'female' | 'male';
-export type TtsVoiceMode = 'female' | 'male' | 'dialogue';
+export type TtsVoiceMode = 'female' | 'male' | 'dialogue' | 'tutor_female' | 'tutor_male';
 
 /**
- * Single unified Microsoft Edge Studio Neural voice pair across the ENTIRE HanyuAI project:
- * - Female (default): zh-CN-XiaoxiaoNeural
- * - Male:             zh-CN-YunxiNeural
- * 100% native Mandarin Chinese Studio Neural (24kHz 48kbps Mono MP3), zero voice stitching.
+ * Single unified Microsoft Edge Studio Neural voice standard across HanyuAI:
+ * - Pure Chinese (lessons, vocab, grammar, listening, HSK, dictionary, slow replay):
+ *     Female: zh-CN-XiaoxiaoNeural  |  Male: zh-CN-YunxiNeural
+ * - Guided Bilingual Voice Tutor (speaks natural Vietnamese + Mandarin seamlessly in 1 single voice):
+ *     Female: en-US-EmmaMultilingualNeural  (backup: en-US-AvaMultilingualNeural)
+ *     Male:   en-US-BrianMultilingualNeural (backup: en-US-AndrewMultilingualNeural)
+ * All voices share the identical 24kHz 48kbps Mono MP3 Neural codec.
  */
 export const UNIFIED_VOICES: Record<TtsGender, string> = {
   female: 'zh-CN-XiaoxiaoNeural',
   male: 'zh-CN-YunxiNeural'
+};
+
+export const TUTOR_MULTILINGUAL_VOICES: Record<TtsGender, { primary: string; backup: string }> = {
+  female: {
+    primary: 'en-US-EmmaMultilingualNeural',
+    backup: 'en-US-AvaMultilingualNeural'
+  },
+  male: {
+    primary: 'en-US-BrianMultilingualNeural',
+    backup: 'en-US-AndrewMultilingualNeural'
+  }
 };
 
 function escapeXmlForSsml(input: string): string {
@@ -113,22 +127,26 @@ function normalizeRateToEdge(rateNum: number): string {
   return pct > 0 ? `+${pct}%` : `${pct}%`;
 }
 
-async function synthesizeEdgeChinese(
+async function synthesizeEdgeNamedVoice(
   text: string,
-  gender: TtsGender,
+  voiceName: string,
   edgeRate: string,
-  timeoutMs = 8000
+  timeoutMs = 8000,
+  localeOverride?: string
 ): Promise<Buffer> {
   const safeText = escapeXmlForSsml(text.trim());
   if (!safeText) throw new Error('Empty TTS text');
 
-  const voiceName = UNIFIED_VOICES[gender];
   const tts = new MsEdgeTTS({
     connectionTimeoutMs: Math.min(timeoutMs, 6000),
     synthesisTimeoutMs: timeoutMs
   });
   try {
-    await tts.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+    await tts.setMetadata(
+      voiceName,
+      OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3,
+      localeOverride ? { voiceLocale: localeOverride } : undefined
+    );
     const { audioStream } = tts.toStream(safeText, { rate: edgeRate });
 
     return await new Promise<Buffer>((resolve, reject) => {
@@ -163,10 +181,44 @@ async function synthesizeEdgeChinese(
   }
 }
 
-function fetchGoogleChineseFallback(text: string): Promise<Buffer> {
+async function synthesizeEdgeChinese(
+  text: string,
+  gender: TtsGender,
+  edgeRate: string,
+  timeoutMs = 8000
+): Promise<Buffer> {
+  return synthesizeEdgeNamedVoice(text, UNIFIED_VOICES[gender], edgeRate, timeoutMs);
+}
+
+async function synthesizeTutorMultilingual(
+  text: string,
+  gender: TtsGender,
+  edgeRate: string
+): Promise<Buffer> {
+  const pair = TUTOR_MULTILINGUAL_VOICES[gender];
+  try {
+    return await synthesizeEdgeNamedVoice(text, pair.primary, edgeRate, 10000, 'vi-VN');
+  } catch {
+    try {
+      return await synthesizeEdgeNamedVoice(text, pair.backup, edgeRate, 10000, 'vi-VN');
+    } catch {
+      const lang: 'vi' | 'zh-CN' = /[A-Za-zÀ-ỹ]/.test(text) ? 'vi' : 'zh-CN';
+      const chunks = text.match(/[^.?!。？！\n]{1,150}[.?!。？！]?/g) || [text.slice(0, 160)];
+      const bufs: Buffer[] = [];
+      for (const c of chunks) {
+        const part = c.trim();
+        if (!part) continue;
+        bufs.push(await fetchGoogleFallback(part, lang));
+      }
+      return Buffer.concat(bufs);
+    }
+  }
+}
+
+function fetchGoogleFallback(text: string, lang: 'zh-CN' | 'vi' = 'zh-CN'): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const url =
-      'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=zh-CN&q=' +
+      `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${lang}&q=` +
       encodeURIComponent(text);
     const req = https.get(
       url,
@@ -207,7 +259,7 @@ async function synthesizeChineseResilient(text: string, gender: TtsGender, edgeR
       for (const c of chunks) {
         const part = c.trim();
         if (!part) continue;
-        gBufs.push(await fetchGoogleChineseFallback(part));
+        gBufs.push(await fetchGoogleFallback(part, 'zh-CN'));
       }
       return Buffer.concat(gBufs);
     }
@@ -274,6 +326,23 @@ function parseDialogueTurns(rawText: string): DialogueTurn[] | null {
 }
 
 /**
+ * Generates ONE seamless single-voice MP3 clip (base64) for the guided bilingual voice tutor:
+ * Speaks natural Vietnamese guidance + Mandarin words/examples in ONE single Studio Neural voice
+ * (en-US-EmmaMultilingualNeural for Female, en-US-BrianMultilingualNeural for Male) — zero voice jumping!
+ */
+export async function generateGuidedTutorClip(
+  rawSpokenDialogue: string,
+  rateNum = 1,
+  gender: TtsGender = 'female'
+): Promise<string[]> {
+  const clean = sanitizeChineseTtsText(rawSpokenDialogue).slice(0, 360);
+  if (!clean) return [];
+  const mode: TtsVoiceMode = gender === 'male' ? 'tutor_male' : 'tutor_female';
+  const mp3 = await generateChineseTtsMp3(clean, mode, rateNum);
+  return mp3.length > 100 ? [mp3.toString('base64')] : [];
+}
+
+/**
  * Generates ONE clean Studio Chinese MP3 clip (base64) spoken strictly by
  * zh-CN-XiaoxiaoNeural (female) or zh-CN-YunxiNeural (male).
  */
@@ -301,7 +370,7 @@ export async function generateChineseTtsMp3(
   const edgeRate = normalizeRateToEdge(rateNum);
   const hash = crypto
     .createHash('sha1')
-    .update(`zhUnifiedV5|${voiceMode}|${edgeRate}|${cleanText}`)
+    .update(`zhUnifiedV6|${voiceMode}|${edgeRate}|${cleanText}`)
     .digest('hex');
   const cachePath = path.join(CACHE_DIR, `${hash}.mp3`);
 
@@ -311,7 +380,10 @@ export async function generateChineseTtsMp3(
 
   let audioBuf: Buffer | null = null;
 
-  if (voiceMode === 'dialogue') {
+  if (voiceMode === 'tutor_female' || voiceMode === 'tutor_male') {
+    const gender: TtsGender = voiceMode === 'tutor_male' ? 'male' : 'female';
+    audioBuf = await synthesizeTutorMultilingual(cleanText, gender, edgeRate);
+  } else if (voiceMode === 'dialogue') {
     const turns = parseDialogueTurns(cleanText);
     if (turns) {
       const turnBuffers = await Promise.all(
@@ -334,5 +406,5 @@ export async function generateChineseTtsMp3(
     return audioBuf;
   }
 
-  throw new Error('Không thể tạo âm thanh đọc tiếng Trung.');
+  throw new Error('Không thể tạo âm thanh đọc.');
 }

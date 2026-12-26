@@ -2,7 +2,7 @@ import { Response } from 'express';
 import { z } from 'zod';
 import { AI_LIMITS } from '../config/ai-prompts';
 import { generateVoiceTutorTurn, quickCopilotReply, streamTutorReply } from '../lib/ai-client';
-import { generateSingleChineseClip } from '../lib/tts-service';
+import { generateGuidedTutorClip } from '../lib/tts-service';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { aiRepository } from '../repositories/ai.repository';
 import { userRepository } from '../repositories/user.repository';
@@ -276,11 +276,11 @@ export const aiController = {
       speechLang
     });
 
-    // Generate ONE crisp native Mandarin MP3 clip (XiaoxiaoNeural / YunxiNeural) only when there is Chinese speech
-    const spokenChinese = (turn.speakText || turn.replyHanzi || '').trim();
-    const audioClipsPromise = spokenChinese
-      ? generateSingleChineseClip(spokenChinese, speechRate || 1, voiceGender || 'female').catch((err) => {
-          console.warn('[Voice Tutor] Pre-synth Chinese clip failed, client will fallback to /api/tts:', err);
+    // Generate ONE seamless single-voice Studio Neural clip speaking the ENTIRE guided reply (Vietnamese + Chinese)
+    const spokenDialogue = (turn.speakText || [turn.replyVi, turn.followUpVi].filter(Boolean).join(' ') || turn.replyHanzi).trim();
+    const audioClipsPromise = spokenDialogue
+      ? generateGuidedTutorClip(spokenDialogue, speechRate || 1, voiceGender || 'female').catch((err) => {
+          console.warn('[Voice Tutor] Pre-synth guided clip failed, client will fallback to /api/tts:', err);
           return [] as string[];
         })
       : Promise.resolve([] as string[]);

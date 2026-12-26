@@ -67,6 +67,7 @@ interface DialogueEntry {
   pinyin?: string;
   vi?: string;
   followUpVi?: string;
+  speakText?: string;
   audioClips?: string[];
   audioGender?: VoiceGender;
   audioRate?: number;
@@ -249,18 +250,25 @@ export function AiVoiceCallModal({
     });
   };
 
-  const speakChineseTurn = (params: {
-    hanzi: string;
+  const speakTutorAudio = (params: {
+    text: string;
     audioClips?: string[];
     rate?: number;
     gender?: VoiceGender;
+    mode: 'tutor' | 'chinese';
     listenAfter: boolean;
   }) => {
     if (!openRef.current) return;
-    const clean = (params.hanzi || '').trim();
+    const clean = (params.text || '').trim();
     const clips = params.audioClips || [];
     const targetRate = params.rate ?? speechRateRef.current;
     const targetGender = params.gender ?? voiceGenderRef.current;
+    const voiceMode =
+      params.mode === 'tutor'
+        ? targetGender === 'male'
+          ? 'tutor_male'
+          : 'tutor_female'
+        : targetGender;
 
     const resumeAfter = () => {
       if (!openRef.current) return;
@@ -301,16 +309,16 @@ export function AiVoiceCallModal({
       }
     };
 
-    if (clips.length > 0) {
+    if (clips.length > 0 && params.mode === 'tutor') {
       playAudioClips(clips, {
-        voice: targetGender,
+        voice: voiceMode,
         fallbackText: clean,
         rate: targetRate,
         ...callbacks
       });
     } else {
       speakChinese(clean, targetRate, {
-        voice: targetGender,
+        voice: voiceMode,
         ...callbacks
       });
     }
@@ -350,7 +358,8 @@ export function AiVoiceCallModal({
 
       if (!openRef.current) return;
 
-      const hanziOut = (res.replyHanzi || res.speakText || '').trim();
+      const hanziOut = (res.replyHanzi || '').trim();
+      const spokenOut = (res.speakText || [res.replyVi, res.followUpVi].filter(Boolean).join(' ') || hanziOut).trim();
       setTotalTurns((n) => n + 1);
       if (res.errors && res.errors.length > 0) {
         setTotalErrors((n) => n + res.errors.length);
@@ -369,6 +378,7 @@ export function AiVoiceCallModal({
           pinyin: res.replyPinyin || undefined,
           vi: res.replyVi || undefined,
           followUpVi: res.followUpVi || undefined,
+          speakText: spokenOut || undefined,
           audioClips: res.audioClips,
           audioGender: currentGender,
           audioRate: currentRate,
@@ -379,11 +389,12 @@ export function AiVoiceCallModal({
 
       onTurnCommitted(res);
       submittingRef.current = false;
-      speakChineseTurn({
-        hanzi: hanziOut,
+      speakTutorAudio({
+        text: spokenOut,
         audioClips: res.audioClips,
         rate: currentRate,
         gender: currentGender,
+        mode: 'tutor',
         listenAfter: true
       });
     } catch (err: any) {
@@ -487,18 +498,18 @@ export function AiVoiceCallModal({
 
   if (!open) return null;
 
-  const lastSpokenB = [...turns].reverse().find((t) => t.speaker === 'B' && t.hanzi);
+  const lastSpokenB = [...turns].reverse().find((t) => t.speaker === 'B' && (t.speakText || t.hanzi));
   const hasLiveWords = Boolean(liveTranscript.trim());
 
   const phaseLabel =
     phase === 'listening'
       ? hasLiveWords
         ? 'Đang nghe bạn nói · Ngừng nói sẽ tự gửi'
-        : 'Đang nghe bạn hỏi...'
+        : 'Đang nghe bạn nói...'
       : phase === 'thinking'
       ? 'Gia sư đang trả lời...'
       : phase === 'speaking'
-      ? 'Đang phát giọng tiếng Trung · Chạm vòng tròn để hỏi tiếp'
+      ? 'Gia sư đang nói · Chạm vòng tròn để nói xen'
       : 'Mic đang tạm dừng · Chạm micro để tiếp tục';
 
   return (
@@ -616,25 +627,26 @@ export function AiVoiceCallModal({
 
         <div className="text-xs sm:text-sm font-bold text-slate-200 text-center">{phaseLabel}</div>
 
-        {audioBlocked && lastSpokenB?.hanzi && (
+        {audioBlocked && lastSpokenB && (
           <button
             type="button"
             onClick={() => {
               unlockAudioPlayback();
-              speakChineseTurn({
-                hanzi: lastSpokenB.hanzi!,
+              speakTutorAudio({
+                text: lastSpokenB.speakText || lastSpokenB.hanzi || '',
                 audioClips:
                   lastSpokenB.audioGender === voiceGender && lastSpokenB.audioRate === speechRate
                     ? lastSpokenB.audioClips
                     : undefined,
                 rate: speechRate,
                 gender: voiceGender,
+                mode: 'tutor',
                 listenAfter: true
               });
             }}
             className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-amber-400 text-lacquer text-xs font-extrabold shadow-lg hover:bg-amber-300 active:scale-95 transition"
           >
-            <Volume2 className="w-4 h-4" /> Bấm để bật loa nghe phát âm
+            <Volume2 className="w-4 h-4" /> Bấm để bật loa nghe Gia sư nói
           </button>
         )}
       </div>
@@ -670,18 +682,15 @@ export function AiVoiceCallModal({
                           type="button"
                           onClick={() => {
                             unlockAudioPlayback();
-                            speakChineseTurn({
-                              hanzi: t.hanzi!,
-                              audioClips:
-                                t.audioGender === voiceGender && t.audioRate === speechRate
-                                  ? t.audioClips
-                                  : undefined,
+                            speakTutorAudio({
+                              text: t.hanzi!,
                               rate: speechRate,
                               gender: voiceGender,
+                              mode: 'chinese',
                               listenAfter: false
                             });
                           }}
-                          title="Nghe lại"
+                          title="Nghe phát âm tiếng Trung chuẩn bản xứ"
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[10px] font-bold text-slate-100 transition"
                         >
                           <Volume2 className="w-3 h-3" /> Nghe
@@ -690,14 +699,15 @@ export function AiVoiceCallModal({
                           type="button"
                           onClick={() => {
                             unlockAudioPlayback();
-                            speakChineseTurn({
-                              hanzi: t.hanzi!,
+                            speakTutorAudio({
+                              text: t.hanzi!,
                               rate: 0.7,
                               gender: voiceGender,
+                              mode: 'chinese',
                               listenAfter: false
                             });
                           }}
-                          title="Nghe chậm 0.7x"
+                          title="Nghe tiếng Trung chậm 0.7x"
                           className="px-2 py-0.5 rounded-full bg-white/[0.07] hover:bg-white/15 text-[10px] font-bold text-slate-300 transition"
                         >
                           0.7x
@@ -759,10 +769,11 @@ export function AiVoiceCallModal({
                             type="button"
                             onClick={() => {
                               unlockAudioPlayback();
-                              speakChineseTurn({
-                                hanzi: err.correction,
+                              speakTutorAudio({
+                                text: err.correction,
                                 rate: speechRate,
                                 gender: voiceGender,
+                                mode: 'chinese',
                                 listenAfter: false
                               });
                             }}

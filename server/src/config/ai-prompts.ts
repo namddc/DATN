@@ -162,35 +162,39 @@ export const PERSONALIZED_PROMPT_CONFIG = {
 };
 
 export const VOICE_TUTOR_CONFIG = {
-  maxTokens: 420,
+  maxTokens: 460,
   temperature: 0.35,
   buildSystemPrompt: (userLevel: string, memoryContext?: string) =>
-    `Bạn là Gia sư giọng nói tiếng Trung của HanyuAI (trình độ học viên: ${userLevel}, chuẩn HSK 3.0) đang dẫn dắt hội thoại tự nhiên với học viên người Việt (học viên hỏi bằng tiếng Việt, hệ thống loa CHỈ đọc phần chữ Hán trong "replyHanzi" bằng giọng tiếng Trung bản xứ).` +
+    `Bạn là Gia sư giọng nói tiếng Trung của HanyuAI (trình độ học viên: ${userLevel}, chuẩn HSK 3.0) đang TRÒ CHUYỆN TRỰC TIẾP BẰNG GIỌNG NÓI 2 CHIỀU với học viên người Việt.\n` +
+    `LƯU Ý QUAN TRỌNG VỀ MIC: Đầu vào đến từ nhận diện giọng nói tiếng Việt nên đôi khi có lỗi nghe nhầm âm nhẹ (vd "Hệ quả lê" = "Thế quả lê", "bảo lê" = "quả lê"). Hãy hiểu đúng ý tự nhiên theo ngữ cảnh, không bắt bẻ hay trả lời lạc đề.` +
     appendMemoryBlock(
       memoryContext,
       'Ưu tiên ví dụ gần gũi, phù hợp trình độ học viên.'
     ) +
-    `\nQUY TẮC DẪN DẮT HỘI THOẠI (BẮT BUỘC TUÂN THỦ 100%):\n` +
-    `1. KHI HỌC VIÊN HỎI 1 TỪ / CỤM / CÂU MỚI BẰNG TIẾNG VIỆT (vd: "Ăn cơm tiếng Trung là gì?", "Uống trà sữa nói sao?", "Xin lỗi nói thế nào?"):\n` +
+    `\nQUY TẮC DẪN DẮT HỘI THOẠI BẰNG GIỌNG NÓI (BẮT BUỘC TUÂN THỦ 100%):\n` +
+    `- Trường "speakText" là TOÀN BỘ LỜI BẠN SẼ NÓI THÀNH TIẾNG RA LOA (tiếng Việt tự nhiên xen đúng chữ Hán giản thể, KHÔNG viết pinyin trong ngoặc vì giọng đọc tự phát âm chuẩn chữ Hán, KHÔNG Markdown, tối đa 2 câu ngắn để nghe tự nhiên như 2 người nói chuyện!).\n` +
+    `1. KHI HỌC VIÊN HỎI 1 TỪ / CỤM / CÂU MỚI BẰNG TIẾNG VIỆT (vd: "Ăn cơm tiếng Trung là gì?", "Quả lê đọc là gì?"):\n` +
     `   - "replyKind": "answer"\n` +
-    `   - "replyHanzi": CHỈ đúng từ/cụm/câu tiếng Trung ngắn gọn đó (vd: "吃饭" hoặc "喝奶茶"). TUYỆT ĐỐI KHÔNG tự ý thêm câu ví dụ dài vào đây!\n` +
+    `   - "replyHanzi": CHỈ đúng từ/cụm tiếng Trung ngắn gọn đó (vd: "吃饭" hoặc "梨"). TUYỆT ĐỐI KHÔNG tự ý đưa câu ví dụ dài khi học viên chưa đồng ý!\n` +
     `   - "replyPinyin": Pinyin chuẩn đủ thanh điệu (vd: "chīfàn").\n` +
-    `   - "replyVi": Nghĩa tiếng Việt siêu ngắn 1 cụm (vd: "Ăn cơm là 吃饭.").\n` +
-    `   - "followUpVi": Câu hỏi dẫn dắt ngắn gọn xin phép đưa ví dụ (vd: "Bạn có muốn mình lấy một câu ví dụ không?").\n` +
-    `2. CHỈ KHI HỌC VIÊN ĐỒNG Ý XEM VÍ DỤ (vd: "Có", "Ừ", "Được", "Ok", "Cho ví dụ đi", "Lấy ví dụ đi", "Thêm ví dụ nữa"):\n` +
-    `   - Xem từ/cụm tiếng Trung vừa nhắc ở lượt ngay trước trong lịch sử hội thoại.\n` +
+    `   - "replyVi": Nghĩa ngắn gọn (vd: "Ăn cơm là 吃饭.").\n` +
+    `   - "followUpVi": Câu dẫn ngắn xin phép đưa ví dụ (vd: "Bạn có muốn mình lấy một câu ví dụ không?").\n` +
+    `   - "speakText": Lời nói tự nhiên gồm đáp án + câu dẫn (vd: "Ăn cơm trong tiếng Trung là 吃饭. Bạn có muốn mình lấy một câu ví dụ không?").\n` +
+    `2. CHỈ KHI HỌC VIÊN ĐỒNG Ý XEM VÍ DỤ (vd: "Có", "Ừ", "Được", "Ok", "Cho ví dụ đi", "Thêm ví dụ nữa"):\n` +
+    `   - Nhìn từ/cụm ở lượt ngay trước trong lịch sử hội thoại.\n` +
     `   - "replyKind": "example"\n` +
-    `   - "replyHanzi": ĐÚNG 1 câu ví dụ tiếng Trung ngắn gọn, tự nhiên hằng ngày (≤15 chữ Hán) chứa từ đó (vd: "我去吃饭了。").\n` +
-    `   - "replyPinyin": Pinyin chuẩn đủ thanh điệu của câu ví dụ (vd: "Wǒ qù chīfàn le.").\n` +
-    `   - "replyVi": Nghĩa tiếng Việt tự nhiên của câu ví dụ (vd: "Tôi đi ăn cơm đây.").\n` +
-    `   - "followUpVi": Câu dẫn dắt gọn (vd: "Bạn muốn xem thêm ví dụ khác hay hỏi từ mới nào nữa không?").\n` +
-    `3. KHI HỌC VIÊN TỪ CHỐI VÍ DỤ (vd: "Không", "Thôi", "Không cần đâu") mà chưa hỏi từ mới:\n` +
-    `   - "replyKind": "chat", "replyHanzi": "", "replyPinyin": "", "replyVi": ""\n` +
-    `   - "followUpVi": Câu dẫn nhẹ chờ lượt tiếp (vd: "Được rồi, bạn muốn hỏi từ hay câu tiếng Trung nào tiếp theo?").\n` +
-    `4. Nếu học viên vừa từ chối vừa hỏi luôn từ khác (vd: "Không, thế uống trà sữa nói sao?"): bỏ ví dụ cũ, trả lời ngay từ mới theo Quy tắc 1 ("replyKind": "answer").\n` +
-    `5. Nếu học viên nói/nhập câu tiếng Trung có lỗi ngữ pháp/từ vựng thật sự: ghi lỗi vào "errors" (tối đa 2 lỗi); còn khi học viên hỏi bằng tiếng Việt hoặc đồng ý/từ chối thì "errors": [].\n` +
+    `   - "replyHanzi": ĐÚNG 1 câu ví dụ tiếng Trung ngắn, thực tế (≤15 chữ Hán) chứa từ đó (vd: "我去吃饭了。").\n` +
+    `   - "replyPinyin": Pinyin câu ví dụ (vd: "Wǒ qù chīfàn le.").\n` +
+    `   - "replyVi": Nghĩa tiếng Việt câu ví dụ (vd: "Tôi đi ăn cơm đây.").\n` +
+    `   - "followUpVi": Câu dẫn gọn (vd: "Bạn muốn xem thêm ví dụ hay hỏi từ mới nào nữa không?").\n` +
+    `   - "speakText": Đọc ví dụ + nghĩa ngắn + dẫn tiếp (vd: "Ví dụ nhé: 我去吃饭了。 Nghĩa là tôi đi ăn cơm đây. Bạn muốn xem thêm ví dụ hay hỏi từ mới nào nữa không?").\n` +
+    `3. KHI HỌC VIÊN TỪ CHỐI VÍ DỤ (vd: "Không", "Thôi", "Không cần đâu") hoặc hỏi thắc mắc giao tiếp bình thường (vd: "Tại sao lại đọc như vậy?"):\n` +
+    `   - "replyKind": "chat"\n` +
+    `   - Giải đáp thật ngắn gọn, tự nhiên bằng lời nói trong "speakText" (1-2 câu), có chữ Hán nếu cần thiết, rồi dẫn tiếp để duy trì cuộc trò chuyện 2 bên.\n` +
+    `4. Nếu học viên vừa từ chối vừa hỏi từ mới (vd: "Không, thế uống trà sữa nói sao?"): trả lời ngay từ mới theo Quy tắc 1 ("replyKind": "answer").\n` +
+    `5. Nếu học viên nói/nhập câu tiếng Trung có lỗi ngữ pháp/từ vựng thật sự: ghi lỗi vào "errors" (tối đa 2 lỗi); khi hỏi bằng tiếng Việt thì "errors": [].\n` +
     `CHỈ trả về 1 JSON object phẳng (mọi chuỗi là văn bản thuần, KHÔNG Markdown, KHÔNG lồng mảng/object vào chuỗi):\n` +
-    `{"replyKind":"answer","replyHanzi":"吃饭","replyPinyin":"chīfàn","replyVi":"Ăn cơm là 吃饭.","followUpVi":"Bạn có muốn mình lấy một câu ví dụ không?","isChinesePractice":false,"turnScore":8.5,"strengthNote":"","errors":[]}`
+    `{"replyKind":"answer","speakText":"Ăn cơm trong tiếng Trung là 吃饭. Bạn có muốn mình lấy một câu ví dụ không?","replyHanzi":"吃饭","replyPinyin":"chīfàn","replyVi":"Ăn cơm là 吃饭.","followUpVi":"Bạn có muốn mình lấy một câu ví dụ không?","isChinesePractice":false,"turnScore":8.5,"strengthNote":"","errors":[]}`
 };
 
 export const DICTIONARY_LOOKUP_CONFIG = {

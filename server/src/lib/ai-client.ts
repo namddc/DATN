@@ -1265,14 +1265,31 @@ export async function generateVoiceTutorTurn(params: {
             : 8.5;
         const turnScore = roundHalf(mergedErrors.length > 0 ? Math.min(baseScore, 7.5) : baseScore);
 
+        // Build clean full spoken dialogue (Vietnamese guidance + Chinese word/example, ZERO JSON or parenthetical pinyin)
+        let rawSpeak = unwrapPlainField(parsed.speakText, ['speakText', 'reply', 'text']);
+        if (/^\s*[\[{]/.test(rawSpeak) || /"(text|pinyin|vi)"\s*:/.test(rawSpeak)) {
+          rawSpeak = '';
+        }
+        rawSpeak = rawSpeak
+          .replace(/([\u4e00-\u9fff][，。？！]?)\s*[（(][A-Za-zāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜü0-9\s'·,.\-?!]{1,80}[）)]/g, '$1')
+          .replace(/[\[\]{}"*_`#~]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        const composedFallbackSpeak =
+          replyKind === 'example' && replyHanzi
+            ? `Ví dụ nhé: ${replyHanzi}${replyVi ? ` Nghĩa là ${replyVi}` : ''} ${followUpVi}`.trim()
+            : [replyVi || replyHanzi, followUpVi].filter(Boolean).join(' ').trim();
+
+        const speakText = clampText(rawSpeak || composedFallbackSpeak || 'Bạn muốn hỏi tiếp từ nào?', 300);
+
         return {
           replyKind,
           replyHanzi,
           replyPinyin,
           replyVi,
           followUpVi,
-          // Speaker strictly reads ONLY clean Mandarin Chinese with XiaoxiaoNeural / YunxiNeural
-          speakText: replyHanzi,
+          speakText,
           isChinesePractice,
           turnScore,
           strengthNote:
