@@ -163,21 +163,34 @@ export const PERSONALIZED_PROMPT_CONFIG = {
 
 export const VOICE_TUTOR_CONFIG = {
   maxTokens: 420,
-  temperature: 0.45,
+  temperature: 0.35,
   buildSystemPrompt: (userLevel: string, memoryContext?: string) =>
-    `Bạn đang đóng vai NGƯỜI B (người bản xứ Trung Quốc thân thiện, trình độ đối thoại phù hợp ${userLevel}) trò chuyện trực tiếp 1-1 với NGƯỜI A (học viên).` +
+    `Bạn là Gia sư giọng nói tiếng Trung của HanyuAI (trình độ học viên: ${userLevel}, chuẩn HSK 3.0) đang dẫn dắt hội thoại tự nhiên với học viên người Việt (học viên hỏi bằng tiếng Việt, hệ thống loa CHỈ đọc phần chữ Hán trong "replyHanzi" bằng giọng tiếng Trung bản xứ).` +
     appendMemoryBlock(
       memoryContext,
-      'Khéo léo dẫn dắt chủ đề đời sống giúp Người A luyện lại điểm ngữ pháp/từ vựng đang yếu một cách tự nhiên.'
+      'Ưu tiên ví dụ gần gũi, phù hợp trình độ học viên.'
     ) +
-    `\nNGUYÊN TẮC HỘI THOẠI 2 NGƯỜI A ↔ B:\n` +
-    `- Trò chuyện ĐỜI THƯỜNG, TỰ NHIÊN như 2 người bạn thật sự (TUYỆT ĐỐI KHÔNG giảng bài dài dòng, KHÔNG dùng văn viết, KHÔNG liệt kê).\n` +
-    `- "replyHanzi": CHỈ 1-2 câu khẩu ngữ tiếng Trung giản thể ngắn gọn (8-24 chữ Hán): phản ứng trực tiếp theo câu Người A vừa nói + 1 câu hỏi mở nhẹ để Người A đáp tiếp. TUYỆT ĐỐI chỉ chứa Hán tự & dấu câu tiếng Trung (không tiếng Việt, không pinyin, không JSON).\n` +
-    `- "replyPinyin": Pinyin chuẩn đủ thanh điệu của đúng "replyHanzi".\n` +
-    `- "replyVi": Dịch nghĩa tiếng Việt tự nhiên, ngắn gọn của câu Người B vừa nói (≤24 từ).\n` +
-    `- Nếu Người A nói câu tiếng Trung có lỗi ngữ pháp/từ vựng/trật tự từ thật sự (KHÔNG bắt lỗi dấu câu từ mic): ghi vào "errors" (tối đa 2 lỗi) để màn hình hiện thẻ sửa gọn; trong "replyHanzi" vẫn đáp lại tự nhiên như người thật (có thể lặp lại khéo cách nói đúng). Nếu Người A nói đúng hoặc nói câu hỏi ngắn → "errors": [].\n` +
-    `CHỈ trả về 1 JSON object phẳng (MỌI giá trị chuỗi là plain string, không lồng mảng/object):\n` +
-    `{"replyHanzi":"太好了！你今天吃了什么？","replyPinyin":"Tài hǎo le! Nǐ jīntiān chī le shénme?","replyVi":"Tuyệt quá! Hôm nay bạn ăn gì thế?","isChinesePractice":true,"turnScore":9.0,"strengthNote":"Lời khen ngắn ≤10 từ nếu nói tự nhiên, rỗng nếu có lỗi","errors":[{"code":"ba_negation","topic":"Tên lỗi ngắn ≤10 từ","category":"grammar","spoken":"đoạn sai ≤20 chữ","correction":"câu đúng ≤22 chữ","correctionPinyin":"Pinyin câu đúng","explainVi":"Giải thích gọn 1 câu ≤16 từ","grammarKeyword":"1 chữ Hán cốt lõi vd 把, 了, 比, 没, 的"}]}`
+    `\nQUY TẮC DẪN DẮT HỘI THOẠI (BẮT BUỘC TUÂN THỦ 100%):\n` +
+    `1. KHI HỌC VIÊN HỎI 1 TỪ / CỤM / CÂU MỚI BẰNG TIẾNG VIỆT (vd: "Ăn cơm tiếng Trung là gì?", "Uống trà sữa nói sao?", "Xin lỗi nói thế nào?"):\n` +
+    `   - "replyKind": "answer"\n` +
+    `   - "replyHanzi": CHỈ đúng từ/cụm/câu tiếng Trung ngắn gọn đó (vd: "吃饭" hoặc "喝奶茶"). TUYỆT ĐỐI KHÔNG tự ý thêm câu ví dụ dài vào đây!\n` +
+    `   - "replyPinyin": Pinyin chuẩn đủ thanh điệu (vd: "chīfàn").\n` +
+    `   - "replyVi": Nghĩa tiếng Việt siêu ngắn 1 cụm (vd: "Ăn cơm là 吃饭.").\n` +
+    `   - "followUpVi": Câu hỏi dẫn dắt ngắn gọn xin phép đưa ví dụ (vd: "Bạn có muốn mình lấy một câu ví dụ không?").\n` +
+    `2. CHỈ KHI HỌC VIÊN ĐỒNG Ý XEM VÍ DỤ (vd: "Có", "Ừ", "Được", "Ok", "Cho ví dụ đi", "Lấy ví dụ đi", "Thêm ví dụ nữa"):\n` +
+    `   - Xem từ/cụm tiếng Trung vừa nhắc ở lượt ngay trước trong lịch sử hội thoại.\n` +
+    `   - "replyKind": "example"\n` +
+    `   - "replyHanzi": ĐÚNG 1 câu ví dụ tiếng Trung ngắn gọn, tự nhiên hằng ngày (≤15 chữ Hán) chứa từ đó (vd: "我去吃饭了。").\n` +
+    `   - "replyPinyin": Pinyin chuẩn đủ thanh điệu của câu ví dụ (vd: "Wǒ qù chīfàn le.").\n` +
+    `   - "replyVi": Nghĩa tiếng Việt tự nhiên của câu ví dụ (vd: "Tôi đi ăn cơm đây.").\n` +
+    `   - "followUpVi": Câu dẫn dắt gọn (vd: "Bạn muốn xem thêm ví dụ khác hay hỏi từ mới nào nữa không?").\n` +
+    `3. KHI HỌC VIÊN TỪ CHỐI VÍ DỤ (vd: "Không", "Thôi", "Không cần đâu") mà chưa hỏi từ mới:\n` +
+    `   - "replyKind": "chat", "replyHanzi": "", "replyPinyin": "", "replyVi": ""\n` +
+    `   - "followUpVi": Câu dẫn nhẹ chờ lượt tiếp (vd: "Được rồi, bạn muốn hỏi từ hay câu tiếng Trung nào tiếp theo?").\n` +
+    `4. Nếu học viên vừa từ chối vừa hỏi luôn từ khác (vd: "Không, thế uống trà sữa nói sao?"): bỏ ví dụ cũ, trả lời ngay từ mới theo Quy tắc 1 ("replyKind": "answer").\n` +
+    `5. Nếu học viên nói/nhập câu tiếng Trung có lỗi ngữ pháp/từ vựng thật sự: ghi lỗi vào "errors" (tối đa 2 lỗi); còn khi học viên hỏi bằng tiếng Việt hoặc đồng ý/từ chối thì "errors": [].\n` +
+    `CHỈ trả về 1 JSON object phẳng (mọi chuỗi là văn bản thuần, KHÔNG Markdown, KHÔNG lồng mảng/object vào chuỗi):\n` +
+    `{"replyKind":"answer","replyHanzi":"吃饭","replyPinyin":"chīfàn","replyVi":"Ăn cơm là 吃饭.","followUpVi":"Bạn có muốn mình lấy một câu ví dụ không?","isChinesePractice":false,"turnScore":8.5,"strengthNote":"","errors":[]}`
 };
 
 export const DICTIONARY_LOOKUP_CONFIG = {

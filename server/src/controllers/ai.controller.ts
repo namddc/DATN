@@ -276,15 +276,14 @@ export const aiController = {
       speechLang
     });
 
-    // Generate ONE crisp native Mandarin MP3 clip (XiaoxiaoNeural / YunxiNeural) in parallel with DB writes
-    const audioClipsPromise = generateSingleChineseClip(
-      turn.speakText || turn.replyHanzi,
-      speechRate || 1,
-      voiceGender || 'female'
-    ).catch((err) => {
-      console.warn('[Voice Tutor] Pre-synth Chinese clip failed, client will fallback to /api/tts:', err);
-      return [] as string[];
-    });
+    // Generate ONE crisp native Mandarin MP3 clip (XiaoxiaoNeural / YunxiNeural) only when there is Chinese speech
+    const spokenChinese = (turn.speakText || turn.replyHanzi || '').trim();
+    const audioClipsPromise = spokenChinese
+      ? generateSingleChineseClip(spokenChinese, speechRate || 1, voiceGender || 'female').catch((err) => {
+          console.warn('[Voice Tutor] Pre-synth Chinese clip failed, client will fallback to /api/tts:', err);
+          return [] as string[];
+        })
+      : Promise.resolve([] as string[]);
 
     let savedUserMessage: any = null;
     let savedAssistantMessage: any = null;
@@ -305,7 +304,8 @@ export const aiController = {
       }
 
       const assistantBody = [
-        turn.replyVi || turn.speakText,
+        turn.replyVi,
+        turn.followUpVi,
         ...turn.errors.map(
           (e) => `💡 Sửa nhẹ (${e.topic}): ${e.spoken} → ${e.correction}${e.explainVi ? ` — ${e.explainVi}` : ''}`
         )
@@ -316,7 +316,7 @@ export const aiController = {
       const [aMsg] = await aiRepository.addMessage(
         session.id,
         'assistant',
-        assistantBody || turn.replyHanzi || turn.speakText,
+        assistantBody || turn.replyHanzi || 'Bạn muốn hỏi tiếp từ nào?',
         turn.replyHanzi || undefined,
         turn.replyPinyin || undefined
       );

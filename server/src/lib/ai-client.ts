@@ -1078,9 +1078,11 @@ export interface VoiceDetectedError {
 }
 
 export interface VoiceTutorTurnResult {
+  replyKind: 'answer' | 'example' | 'chat';
   replyHanzi: string;
   replyPinyin: string;
   replyVi: string;
+  followUpVi: string;
   speakText: string;
   isChinesePractice: boolean;
   turnScore: number;
@@ -1173,7 +1175,7 @@ export async function generateVoiceTutorTurn(params: {
       const raw = resp.choices[0]?.message?.content || '';
       const parsed = safeJsonParse<Record<string, any>>(raw);
 
-      if (parsed && (parsed.replyHanzi || parsed.replyVi || parsed.speakText || parsed.text)) {
+      if (parsed && (parsed.replyHanzi || parsed.replyVi || parsed.followUpVi || parsed.speakText || parsed.text)) {
         const aiErrors: VoiceDetectedError[] = hasChineseInInput && Array.isArray(parsed.errors)
           ? parsed.errors
               .filter((e: any) => e && typeof e.topic === 'string' && typeof e.correction === 'string')
@@ -1213,28 +1215,46 @@ export async function generateVoiceTutorTurn(params: {
           }
         }
 
+        const rawKind = String(parsed.replyKind || '').trim().toLowerCase();
+        const replyKind: 'answer' | 'example' | 'chat' =
+          rawKind === 'example' || rawKind === 'chat' ? rawKind : 'answer';
+
         const isChinesePractice =
           typeof parsed.isChinesePractice === 'boolean'
-            ? parsed.isChinesePractice && (hasChineseInInput || params.speechLang === 'zh-CN')
+            ? parsed.isChinesePractice && hasChineseInInput
             : hasChineseInInput;
 
-        // Strictly extract pure Chinese for speech (never JSON, never mixed robotic Vietnamese TTS)
-        const rawHanzi = unwrapPlainField(parsed.replyHanzi ?? parsed.text ?? parsed.speakText, ['replyHanzi', 'hanzi', 'text']);
-        const pureChinese = extractPureChineseSpeech(rawHanzi) || extractPureChineseSpeech(String(parsed.replyVi || ''));
-        const replyHanzi = clampText(pureChinese || '好的，我们继续练习吧！', 140);
+        // Strictly extract pure Chinese for speech (empty allowed for 'chat' turns like declining an example)
+        const rawHanzi = unwrapPlainField(parsed.replyHanzi ?? parsed.text ?? '', ['replyHanzi', 'hanzi', 'text']);
+        const pureChinese = extractPureChineseSpeech(rawHanzi);
+        const replyHanzi = replyKind === 'chat' ? clampText(pureChinese, 120) : clampText(pureChinese, 140);
 
-        const replyPinyin = clampText(
-          unwrapPlainField(parsed.replyPinyin ?? parsed.pinyin, ['replyPinyin', 'pinyin']),
-          200
-        );
+        const replyPinyin = replyHanzi
+          ? clampText(unwrapPlainField(parsed.replyPinyin ?? parsed.pinyin, ['replyPinyin', 'pinyin']), 200)
+          : '';
 
         let replyVi = clampText(
           unwrapPlainField(parsed.replyVi ?? parsed.vi, ['replyVi', 'vi', 'meaning', 'reply']),
-          220
+          200
         );
-        // Never leak JSON or raw keys into replyVi
         if (/^\s*[\[{]/.test(replyVi) || /"(text|pinyin|vi)"\s*:/.test(replyVi)) {
           replyVi = '';
+        }
+
+        let followUpVi = clampText(
+          unwrapPlainField(parsed.followUpVi, ['followUpVi', 'followUp', 'prompt']),
+          140
+        );
+        if (/^\s*[\[{]/.test(followUpVi) || /"(text|pinyin|vi)"\s*:/.test(followUpVi)) {
+          followUpVi = '';
+        }
+        if (!followUpVi) {
+          followUpVi =
+            replyKind === 'example'
+              ? 'Bạn muốn xem thêm ví dụ khác hay hỏi từ mới nào nữa không?'
+              : replyKind === 'chat'
+              ? 'Bạn muốn hỏi từ hay câu tiếng Trung nào tiếp theo?'
+              : 'Bạn có muốn mình lấy một câu ví dụ không?';
         }
 
         const baseScore =
@@ -1246,9 +1266,11 @@ export async function generateVoiceTutorTurn(params: {
         const turnScore = roundHalf(mergedErrors.length > 0 ? Math.min(baseScore, 7.5) : baseScore);
 
         return {
+          replyKind,
           replyHanzi,
           replyPinyin,
           replyVi,
+          followUpVi,
           // Speaker strictly reads ONLY clean Mandarin Chinese with XiaoxiaoNeural / YunxiNeural
           speakText: replyHanzi,
           isChinesePractice,
@@ -1267,9 +1289,11 @@ export async function generateVoiceTutorTurn(params: {
       const zhOnly = extractPureChineseSpeech(cleanedRaw);
       if (zhOnly) {
         return {
+          replyKind: 'answer',
           replyHanzi: clampText(zhOnly, 120),
           replyPinyin: '',
           replyVi: '',
+          followUpVi: 'Bạn có muốn mình lấy một câu ví dụ không?',
           speakText: clampText(zhOnly, 120),
           isChinesePractice: hasChineseInInput,
           turnScore: detErrors.length > 0 ? 6.5 : 8.5,
@@ -1302,10 +1326,12 @@ export async function generateVoiceTutorTurn(params: {
   }));
 
   return {
-    replyHanzi: '请再说一遍吧！',
-    replyPinyin: 'Qǐng zài shuō yíbiàn ba!',
-    replyVi: 'Kết nối AI tạm gián đoạn — bạn thử gửi lại câu vừa rồi nhé!',
-    speakText: '请再说一遍吧！',
+    replyKind: 'chat',
+    replyHanzi: '',
+    replyPinyin: '',
+    replyVi: 'Kết nối AI tạm gián đoạn nhẹ.',
+    followUpVi: 'Bạn nói lại câu vừa rồi giúp mình nhé!',
+    speakText: '',
     isChinesePractice: hasChineseInInput,
     turnScore: fallbackErrors.length > 0 ? 6.0 : 7.5,
     strengthNote: '',
