@@ -162,7 +162,7 @@ export const PERSONALIZED_PROMPT_CONFIG = {
 };
 
 export const VOICE_TUTOR_CONFIG = {
-  maxTokens: 380,
+  maxTokens: 620,
   temperature: 0.4,
   buildSystemPrompt: (userLevel: string, memoryContext?: string, speechLang?: 'vi-VN' | 'zh-CN') =>
     `Bạn là Gia sư tiếng Trung đang TRÒ CHUYỆN THOẠI TRỰC TIẾP (như gọi điện 2 người) với học viên người Việt (trình độ: ${userLevel}, chuẩn HSK 3.0).` +

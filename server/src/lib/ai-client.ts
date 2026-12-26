@@ -1218,6 +1218,35 @@ export async function generateVoiceTutorTurn(params: {
           isFallback: false
         };
       }
+
+      // Resilience: if model returned plain conversational text or slightly malformed JSON, recover spoken answer cleanly
+      const cleanedRaw = stripThinkBlocks(raw).trim();
+      const speakMatch = cleanedRaw.match(/"speakText"\s*:\s*"([^"]{4,320})"/);
+      const recoveredSpeak = cleanVoiceSpeakText(
+        speakMatch ? speakMatch[1] : !cleanedRaw.startsWith('{') ? cleanedRaw : ''
+      );
+      if (recoveredSpeak) {
+        const hanziMatch = recoveredSpeak.match(/[\u4e00-\u9fff][^\n.?!。？！]{0,28}/);
+        return {
+          replyHanzi: hanziMatch ? hanziMatch[0] : '',
+          replyPinyin: '',
+          replyVi: clampText(recoveredSpeak, 260),
+          speakText: clampText(recoveredSpeak, 320),
+          isChinesePractice: hasChineseInInput,
+          turnScore: detErrors.length > 0 ? 6.5 : 8.5,
+          strengthNote: '',
+          errors: detErrors.slice(0, 2).map((d) => ({
+            code: d.code,
+            topic: d.topic,
+            category: d.category,
+            spoken: d.example,
+            correction: d.correction,
+            explainVi: `Lưu ý lỗi ${d.topic.toLowerCase()}.`,
+            grammarKeyword: d.grammarKeyword
+          })),
+          isFallback: false
+        };
+      }
     } catch (err) {
       console.warn('[AI Voice Tutor] Turn failed, using fallback:', err);
     }
