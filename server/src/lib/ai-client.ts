@@ -1249,12 +1249,22 @@ export async function generateVoiceTutorTurn(params: {
           followUpVi = '';
         }
         if (!followUpVi) {
-          followUpVi =
+          const fallbackPool =
             replyKind === 'example'
-              ? 'Bạn muốn xem thêm ví dụ khác hay hỏi từ mới nào nữa không?'
+              ? [
+                  'Bạn còn thắc mắc gì hay muốn chuyển sang từ khác không?',
+                  'Bạn có muốn thử thêm câu khác hay hỏi từ mới không?'
+                ]
               : replyKind === 'chat'
-              ? 'Bạn muốn hỏi từ hay câu tiếng Trung nào tiếp theo?'
-              : 'Bạn có muốn mình lấy một câu ví dụ không?';
+              ? [
+                  'Bạn có câu hỏi nào khác về tiếng Trung cứ nói mình nhé!',
+                  'Tiếp theo bạn muốn hỏi từ hay câu tiếng Trung nào?'
+                ]
+              : [
+                  'Bạn còn câu hỏi nào khác cứ thoải mái hỏi nhé!',
+                  'Bạn muốn thử đặt câu với từ này hay hỏi tiếp từ khác?'
+                ];
+          followUpVi = fallbackPool[params.history.length % fallbackPool.length];
         }
 
         const baseScore =
@@ -1282,13 +1292,17 @@ export async function generateVoiceTutorTurn(params: {
             : [replyVi || replyHanzi, followUpVi].filter(Boolean).join(' ').trim();
 
         const speakText = clampText(rawSpeak || composedFallbackSpeak || 'Bạn muốn hỏi tiếp từ nào?', 300);
+        const finalFollowUpVi =
+          replyKind === 'chat' && !replyVi && speakText.length > followUpVi.length
+            ? speakText
+            : followUpVi;
 
         return {
           replyKind,
           replyHanzi,
           replyPinyin,
           replyVi,
-          followUpVi,
+          followUpVi: finalFollowUpVi,
           speakText,
           isChinesePractice,
           turnScore,
