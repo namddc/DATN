@@ -138,18 +138,8 @@ export const learningController = {
       return;
     }
     const rawVoice = typeof req.query.voice === 'string' ? req.query.voice : 'female';
-    const allowedVoices: TtsVoiceMode[] = [
-      'female',
-      'male',
-      'dialogue',
-      'vi',
-      'vi_male',
-      'bilingual',
-      'bilingual_male'
-    ];
-    const voice: TtsVoiceMode = allowedVoices.includes(rawVoice as TtsVoiceMode)
-      ? (rawVoice as TtsVoiceMode)
-      : 'female';
+    const voice: TtsVoiceMode =
+      rawVoice === 'male' || rawVoice === 'dialogue' ? rawVoice : 'female';
     const rate = req.query.rate ? Number(req.query.rate) : 1;
 
     try {

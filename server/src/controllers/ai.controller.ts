@@ -2,7 +2,7 @@ import { Response } from 'express';
 import { z } from 'zod';
 import { AI_LIMITS } from '../config/ai-prompts';
 import { generateVoiceTutorTurn, quickCopilotReply, streamTutorReply } from '../lib/ai-client';
-import { generateBilingualTtsClips } from '../lib/tts-service';
+import { generateSingleChineseClip } from '../lib/tts-service';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { aiRepository } from '../repositories/ai.repository';
 import { userRepository } from '../repositories/user.repository';
@@ -259,10 +259,14 @@ export const aiController = {
 
     const recentHistory = (session?.messages || [])
       .slice(-6)
-      .map((m) => ({
-        role: (m.role === 'user' ? 'user' : 'assistant') as 'user' | 'assistant',
-        content: m.hanzi ? `${m.hanzi} (${m.content})` : m.content
-      }));
+      .map((m) => {
+        // Never feed accidentally corrupted JSON strings from past turns back into LLM context
+        const cleanContent = /^\s*[\[{].*[\]}]\s*$/.test((m.content || '').trim()) ? '' : m.content;
+        return {
+          role: (m.role === 'user' ? 'user' : 'assistant') as 'user' | 'assistant',
+          content: m.hanzi ? `${m.hanzi}${cleanContent ? ` (${cleanContent})` : ''}` : cleanContent || '...'
+        };
+      });
 
     const turn = await generateVoiceTutorTurn({
       history: recentHistory,
@@ -272,13 +276,13 @@ export const aiController = {
       speechLang
     });
 
-    // Generate unified Studio Edge Neural audio clips IN PARALLEL with DB persistence
-    const audioClipsPromise = generateBilingualTtsClips(
-      turn.speakText || turn.replyVi || turn.replyHanzi,
+    // Generate ONE crisp native Mandarin MP3 clip (XiaoxiaoNeural / YunxiNeural) in parallel with DB writes
+    const audioClipsPromise = generateSingleChineseClip(
+      turn.speakText || turn.replyHanzi,
       speechRate || 1,
       voiceGender || 'female'
     ).catch((err) => {
-      console.warn('[Voice Tutor] Pre-synth audioClips failed, client will fallback to /api/tts:', err);
+      console.warn('[Voice Tutor] Pre-synth Chinese clip failed, client will fallback to /api/tts:', err);
       return [] as string[];
     });
 

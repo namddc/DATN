@@ -1,11 +1,4 @@
-export type ChineseVoiceMode =
-  | 'female'
-  | 'male'
-  | 'dialogue'
-  | 'vi'
-  | 'vi_male'
-  | 'bilingual'
-  | 'bilingual_male';
+export type ChineseVoiceMode = 'female' | 'male' | 'dialogue';
 
 export interface SpeakOptions {
   voice?: ChineseVoiceMode;
@@ -265,15 +258,10 @@ function speakBrowserFallback(text: string, rate: number, opts?: SpeakOptions): 
   try {
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    const preferVi =
-      opts?.voice === 'vi' ||
-      opts?.voice === 'vi_male' ||
-      ((opts?.voice === 'bilingual' || opts?.voice === 'bilingual_male') &&
-        !/^[\u4e00-\u9fff\s，。？！、；：“”‘’]+$/.test(text.trim()));
-    u.lang = preferVi ? 'vi-VN' : 'zh-CN';
+    u.lang = 'zh-CN';
     u.rate = rate;
     const voices = window.speechSynthesis.getVoices();
-    const matched = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(preferVi ? 'vi' : 'zh'));
+    const matched = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('zh'));
     if (matched) u.voice = matched;
     u.onstart = () => opts?.onStart?.();
     u.onend = () => opts?.onEnd?.();
@@ -307,7 +295,7 @@ export function playAudioClips(
   if (validClips.length === 0) {
     if (opts?.fallbackText) {
       return speakChinese(opts.fallbackText, opts.rate ?? 1, {
-        voice: opts.voice || 'bilingual',
+        voice: opts.voice || 'female',
         onStart: opts.onStart,
         onEnd: opts.onEnd,
         onError: opts.onError

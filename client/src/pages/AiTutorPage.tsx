@@ -84,8 +84,32 @@ function formatInlineText(text: string): React.ReactNode {
   );
 }
 
+function normalizeDisplayText(raw: string): string {
+  const trimmed = (raw || '').trim();
+  if (/^[\[{]/.test(trimmed) && /[\]}]$/.test(trimmed)) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      const items = Array.isArray(parsed) ? parsed : [parsed];
+      const lines = items
+        .map((it: any) => {
+          if (typeof it === 'string') return it.trim();
+          if (!it || typeof it !== 'object') return '';
+          const zh = String(it.text || it.hanzi || it.replyHanzi || '').trim();
+          const py = String(it.pinyin || it.replyPinyin || '').trim();
+          const vi = String(it.vi || it.replyVi || it.meaning || it.reply || '').trim();
+          return [zh, py ? `(${py})` : '', vi ? `— ${vi}` : ''].filter(Boolean).join(' ');
+        })
+        .filter(Boolean);
+      if (lines.length > 0) return lines.join('\n');
+    } catch {
+      // fall through
+    }
+  }
+  return trimmed;
+}
+
 function renderRichReply(text: string): React.ReactNode {
-  const cleaned = text.replace(/^#{1,6}\s*/gm, '').trim();
+  const cleaned = normalizeDisplayText(text).replace(/^#{1,6}\s*/gm, '').trim();
   const lines = cleaned.split(/\r?\n/);
 
   return (
@@ -129,8 +153,12 @@ function renderRichReply(text: string): React.ReactNode {
 }
 
 function extractSpeakableChinese(msg: ChatMsg): string | null {
-  if (msg.hanzi && /[\u4e00-\u9fff]/.test(msg.hanzi)) return msg.hanzi;
-  const matches = msg.content.match(/[\u4e00-\u9fff][^\n()（）【】]*[\u4e00-\u9fff。！？]?/g);
+  if (msg.hanzi && /[\u4e00-\u9fff]/.test(msg.hanzi)) {
+    const cleanHanzi = msg.hanzi.replace(/[\[\]{}"`*_]+/g, '').trim();
+    if (cleanHanzi) return cleanHanzi.slice(0, 120);
+  }
+  const readable = normalizeDisplayText(msg.content);
+  const matches = readable.match(/[\u4e00-\u9fff][^\n()（）【】[\]{}"]*[\u4e00-\u9fff。！？]?/g);
   if (!matches || matches.length === 0) return null;
   const best = matches.find((m) => (m.match(/[\u4e00-\u9fff]/g) || []).length >= 2) || matches[0];
   return best.slice(0, 120);

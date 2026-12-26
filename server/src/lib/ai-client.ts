@@ -1089,12 +1089,51 @@ export interface VoiceTutorTurnResult {
   isFallback: boolean;
 }
 
-function cleanVoiceSpeakText(raw: string): string {
-  return raw
-    .replace(/[*_`#~]+/g, ' ')
+function unwrapPlainField(raw: unknown, preferredKeys: string[]): string {
+  if (raw === null || raw === undefined) return '';
+
+  const pickFromObj = (obj: any): string => {
+    if (!obj || typeof obj !== 'object') return '';
+    if (Array.isArray(obj)) {
+      return obj.map((item) => pickFromObj(item)).filter(Boolean).join(' ');
+    }
+    for (const k of preferredKeys) {
+      if (typeof obj[k] === 'string' && obj[k].trim()) return obj[k].trim();
+    }
+    const firstStr = Object.values(obj).find((v) => typeof v === 'string' && v.trim());
+    return typeof firstStr === 'string' ? firstStr.trim() : '';
+  };
+
+  if (typeof raw === 'object') {
+    return pickFromObj(raw);
+  }
+
+  let s = String(raw).trim();
+  if (!s) return '';
+
+  // Defensively unwrap if LLM accidentally put stringified JSON inside a string field
+  // e.g. '[{"text":"我想去上学。 ","pinyin":"Wǒ xiǎng qù shàngxué.","vi":"Tôi muốn đi học."}]'
+  if (/^[\[{]/.test(s) && /[\]}]$/.test(s)) {
+    try {
+      const nested = JSON.parse(s);
+      const extracted = pickFromObj(nested);
+      if (extracted) s = extracted;
+    } catch {
+      // Strip raw JSON structural syntax if malformed
+      s = s.replace(/[\[\]{}"]/g, ' ').replace(/\b(text|hanzi|pinyin|vi|reply|speakText)\s*:/gi, ' ');
+    }
+  }
+
+  return s.replace(/[*_`#~]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function extractPureChineseSpeech(raw: string): string {
+  const unwrapped = unwrapPlainField(raw, ['replyHanzi', 'hanzi', 'text', 'chinese']);
+  const noPinyin = unwrapped
     .replace(/([\u4e00-\u9fff][，。？！]?)\s*[（(][A-Za-zāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜü0-9\s'·,.\-?!]{1,80}[）)]/g, '$1')
-    .replace(/\s+/g, ' ')
-    .trim();
+    .replace(/[\[\]{}"*_`#~]+/g, ' ');
+  const zhSpans = noPinyin.match(/[\u4e00-\u9fff]+(?:[，。？！、；：“”‘’\s]*[\u4e00-\u9fff]+)*[，。？！]?/g) || [];
+  return zhSpans.join(' ').replace(/\s+/g, ' ').trim();
 }
 
 export async function generateVoiceTutorTurn(params: {
@@ -1136,14 +1175,14 @@ export async function generateVoiceTutorTurn(params: {
       });
 
       const raw = resp.choices[0]?.message?.content || '';
-      const parsed = safeJsonParse<Partial<VoiceTutorTurnResult>>(raw);
+      const parsed = safeJsonParse<Record<string, any>>(raw);
 
-      if (parsed && (parsed.speakText || parsed.replyHanzi || parsed.replyVi)) {
+      if (parsed && (parsed.replyHanzi || parsed.replyVi || parsed.speakText || parsed.text)) {
         const aiErrors: VoiceDetectedError[] = hasChineseInInput && Array.isArray(parsed.errors)
           ? parsed.errors
-              .filter((e) => e && typeof e.topic === 'string' && typeof e.correction === 'string')
+              .filter((e: any) => e && typeof e.topic === 'string' && typeof e.correction === 'string')
               .slice(0, 2)
-              .map((e) => {
+              .map((e: any) => {
                 const rawCat = String(e.category || 'grammar');
                 const category: VoiceDetectedError['category'] =
                   rawCat === 'vocab' || rawCat === 'word_order' || rawCat === 'usage' || rawCat === 'tone'
@@ -1151,18 +1190,17 @@ export async function generateVoiceTutorTurn(params: {
                     : 'grammar';
                 return {
                   code: clampText(String(e.code || 'voice_grammar'), 40).replace(/[^a-z0-9_]/gi, '_').toLowerCase() || 'voice_grammar',
-                  topic: clampText(String(e.topic), 70),
+                  topic: clampText(unwrapPlainField(e.topic, ['topic', 'text']), 70),
                   category,
-                  spoken: clampText(String(e.spoken || safeTranscript), 80),
-                  correction: clampText(String(e.correction), 90),
-                  correctionPinyin: e.correctionPinyin ? clampText(String(e.correctionPinyin), 120) : undefined,
-                  explainVi: clampText(String(e.explainVi || 'Chú ý diễn đạt tự nhiên và đúng trật tự câu tiếng Trung.'), 140),
+                  spoken: clampText(unwrapPlainField(e.spoken || safeTranscript, ['spoken', 'text']), 80),
+                  correction: clampText(extractPureChineseSpeech(String(e.correction || '')), 90) || clampText(String(e.correction), 90),
+                  correctionPinyin: e.correctionPinyin ? clampText(unwrapPlainField(e.correctionPinyin, ['pinyin']), 120) : undefined,
+                  explainVi: clampText(unwrapPlainField(e.explainVi, ['explainVi', 'vi', 'text']) || 'Chú ý diễn đạt tự nhiên và đúng trật tự câu tiếng Trung.', 140),
                   grammarKeyword: clampText(String(e.grammarKeyword || ''), 12)
                 };
               })
           : [];
 
-        // Merge deterministic safety-net errors without duplicates (only when learner actually spoke Chinese)
         const mergedErrors: VoiceDetectedError[] = [...aiErrors];
         for (const d of detErrors) {
           if (mergedErrors.length >= 2) break;
@@ -1184,17 +1222,24 @@ export async function generateVoiceTutorTurn(params: {
             ? parsed.isChinesePractice && (hasChineseInInput || params.speechLang === 'zh-CN')
             : hasChineseInInput;
 
-        const replyHanzi = clampText(String(parsed.replyHanzi || ''), 180);
-        const replyPinyin = clampText(String(parsed.replyPinyin || ''), 240);
-        const replyVi = clampText(String(parsed.replyVi || ''), 260);
+        // Strictly extract pure Chinese for speech (never JSON, never mixed robotic Vietnamese TTS)
+        const rawHanzi = unwrapPlainField(parsed.replyHanzi ?? parsed.text ?? parsed.speakText, ['replyHanzi', 'hanzi', 'text']);
+        const pureChinese = extractPureChineseSpeech(rawHanzi) || extractPureChineseSpeech(String(parsed.replyVi || ''));
+        const replyHanzi = clampText(pureChinese || '好的，我们继续练习吧！', 140);
 
-        const rawSpeak =
-          typeof parsed.speakText === 'string' && parsed.speakText.trim()
-            ? parsed.speakText
-            : isChinesePractice
-            ? replyHanzi || replyVi
-            : replyVi || replyHanzi;
-        const speakText = clampText(cleanVoiceSpeakText(rawSpeak) || replyVi || replyHanzi || 'Mình nghe rồi, bạn nói tiếp nhé!', 320);
+        const replyPinyin = clampText(
+          unwrapPlainField(parsed.replyPinyin ?? parsed.pinyin, ['replyPinyin', 'pinyin']),
+          200
+        );
+
+        let replyVi = clampText(
+          unwrapPlainField(parsed.replyVi ?? parsed.vi, ['replyVi', 'vi', 'meaning', 'reply']),
+          220
+        );
+        // Never leak JSON or raw keys into replyVi
+        if (/^\s*[\[{]/.test(replyVi) || /"(text|pinyin|vi)"\s*:/.test(replyVi)) {
+          replyVi = '';
+        }
 
         const baseScore =
           typeof parsed.turnScore === 'number' && Number.isFinite(parsed.turnScore)
@@ -1208,32 +1253,28 @@ export async function generateVoiceTutorTurn(params: {
           replyHanzi,
           replyPinyin,
           replyVi,
-          speakText,
+          // Speaker strictly reads ONLY clean Mandarin Chinese with XiaoxiaoNeural / YunxiNeural
+          speakText: replyHanzi,
           isChinesePractice,
           turnScore,
           strengthNote:
             isChinesePractice && mergedErrors.length === 0
-              ? clampText(String(parsed.strengthNote || ''), 90)
+              ? clampText(unwrapPlainField(parsed.strengthNote, ['strengthNote', 'text']), 90)
               : '',
           errors: mergedErrors,
           isFallback: false
         };
       }
 
-      // Resilience: if model returned plain conversational text or slightly malformed JSON, recover spoken answer cleanly
+      // Resilience: extract pure Chinese & concise text if JSON was malformed
       const cleanedRaw = stripThinkBlocks(raw).trim();
-      const speakMatch = cleanedRaw.match(/"speakText"\s*:\s*"([^"]{4,320})"/);
-      const recoveredSpeak = cleanVoiceSpeakText(
-        speakMatch ? speakMatch[1] : !cleanedRaw.startsWith('{') ? cleanedRaw : ''
-      );
-      if (recoveredSpeak) {
-        const zhSpans = recoveredSpeak.match(/[\u4e00-\u9fff]+(?:[，。？！、\s]*[\u4e00-\u9fff]+)*/g) || [];
-        const longestZh = zhSpans.sort((a, b) => b.length - a.length)[0] || '';
+      const zhOnly = extractPureChineseSpeech(cleanedRaw);
+      if (zhOnly) {
         return {
-          replyHanzi: clampText(longestZh, 80),
+          replyHanzi: clampText(zhOnly, 120),
           replyPinyin: '',
-          replyVi: clampText(recoveredSpeak, 260),
-          speakText: clampText(recoveredSpeak, 320),
+          replyVi: '',
+          speakText: clampText(zhOnly, 120),
           isChinesePractice: hasChineseInInput,
           turnScore: detErrors.length > 0 ? 6.5 : 8.5,
           strengthNote: '',
@@ -1254,7 +1295,6 @@ export async function generateVoiceTutorTurn(params: {
     }
   }
 
-  // Fallback keeps deterministic error detection working even if live LLM glitches
   const fallbackErrors: VoiceDetectedError[] = detErrors.slice(0, 2).map((d) => ({
     code: d.code,
     topic: d.topic,
@@ -1266,10 +1306,10 @@ export async function generateVoiceTutorTurn(params: {
   }));
 
   return {
-    replyHanzi: hasChineseInInput ? '我听到了，你再说一遍吧？' : '',
-    replyPinyin: hasChineseInInput ? 'Wǒ tīngdào le, nǐ zài shuō yíbiàn ba?' : '',
-    replyVi: 'Kết nối AI đang hơi chập chờn — bạn nói lại câu vừa rồi giúp mình nhé!',
-    speakText: 'Kết nối hơi chập chờn một chút, bạn nói lại giúp mình nhé!',
+    replyHanzi: '请再说一遍吧！',
+    replyPinyin: 'Qǐng zài shuō yíbiàn ba!',
+    replyVi: 'Kết nối AI tạm gián đoạn — bạn thử gửi lại câu vừa rồi nhé!',
+    speakText: '请再说一遍吧！',
     isChinesePractice: hasChineseInInput,
     turnScore: fallbackErrors.length > 0 ? 6.0 : 7.5,
     strengthNote: '',
