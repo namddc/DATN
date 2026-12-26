@@ -1120,6 +1120,7 @@ export async function generateVoiceTutorTurn(params: {
         model: env.aiModel,
         max_tokens: VOICE_TUTOR_CONFIG.maxTokens,
         temperature: VOICE_TUTOR_CONFIG.temperature,
+        response_format: { type: 'json_object' },
         ...({ enable_thinking: false, chat_template_kwargs: { enable_thinking: false } } as Record<string, unknown>),
         messages: [
           {
@@ -1226,9 +1227,10 @@ export async function generateVoiceTutorTurn(params: {
         speakMatch ? speakMatch[1] : !cleanedRaw.startsWith('{') ? cleanedRaw : ''
       );
       if (recoveredSpeak) {
-        const hanziMatch = recoveredSpeak.match(/[\u4e00-\u9fff][^\n.?!。？！]{0,28}/);
+        const zhSpans = recoveredSpeak.match(/[\u4e00-\u9fff]+(?:[，。？！、\s]*[\u4e00-\u9fff]+)*/g) || [];
+        const longestZh = zhSpans.sort((a, b) => b.length - a.length)[0] || '';
         return {
-          replyHanzi: hanziMatch ? hanziMatch[0] : '',
+          replyHanzi: clampText(longestZh, 80),
           replyPinyin: '',
           replyVi: clampText(recoveredSpeak, 260),
           speakText: clampText(recoveredSpeak, 320),
