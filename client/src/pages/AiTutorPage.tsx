@@ -31,7 +31,8 @@ import {
   ChineseRecognitionHandle,
   isSpeechRecognitionSupported,
   speakChinese,
-  startChineseRecognition
+  startChineseRecognition,
+  unlockAudioPlayback
 } from '../lib/speech';
 
 interface ChatMsg {
@@ -667,6 +668,8 @@ export function AiTutorPage() {
   };
 
   const handleOpenVoiceCall = () => {
+    // Synchronously unlock WebAudio & <audio> inside the click gesture so AI speaks aloud immediately
+    unlockAudioPlayback();
     if (streaming) handleStop();
     if (listening) stopListening();
     setVoiceCallOpen(true);

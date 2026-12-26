@@ -20,9 +20,11 @@ import {
   ChineseRecognitionHandle,
   ChineseVoiceMode,
   isSpeechRecognitionSupported,
+  playAudioClips,
   speakChinese,
   startChineseRecognition,
-  stopChineseAudio
+  stopChineseAudio,
+  unlockAudioPlayback
 } from '../lib/speech';
 
 export interface VoiceDetectedError {
@@ -41,6 +43,7 @@ export interface VoiceTurnResponse {
   replyPinyin: string;
   replyVi: string;
   speakText: string;
+  audioClips?: string[];
   isChinesePractice?: boolean;
   turnScore: number;
   strengthNote: string;
@@ -83,6 +86,7 @@ export function AiVoiceCallModal({
   const [speechRate, setSpeechRate] = useState<0.8 | 1>(1);
   const [showSubtitles, setShowSubtitles] = useState(true);
   const [autoHandsFree, setAutoHandsFree] = useState(true);
+  const [audioBlocked, setAudioBlocked] = useState(false);
   const [liveTranscript, setLiveTranscript] = useState('');
   const [lastUserSpoken, setLastUserSpoken] = useState('');
   const [lastReply, setLastReply] = useState<{
@@ -90,6 +94,7 @@ export function AiVoiceCallModal({
     pinyin: string;
     vi: string;
     speakText: string;
+    audioClips?: string[];
     isChinesePractice?: boolean;
     score?: number;
     strengthNote?: string;
@@ -193,48 +198,69 @@ export function AiVoiceCallModal({
     });
   };
 
-  const playTutorVoice = (
-    spokenText: string,
-    listenAfter: boolean,
-    voiceMode: ChineseVoiceMode = 'bilingual'
-  ) => {
+  const handleAfterTutorSpeaks = (listenAfter: boolean) => {
     if (!openRef.current) return;
-    const clean = spokenText.trim();
-    if (!clean) {
-      if (listenAfter && autoHandsFreeRef.current && !submittingRef.current) {
-        startListeningTurn();
-      } else {
-        setPhase('idle');
-      }
+    if (listenAfter && autoHandsFreeRef.current && !submittingRef.current) {
+      resumeTimerRef.current = window.setTimeout(() => {
+        if (openRef.current && !submittingRef.current) {
+          startListeningTurn();
+        }
+      }, 360);
+    } else {
+      setPhase('idle');
+    }
+  };
+
+  const playTutorAudio = (params: {
+    spokenText: string;
+    audioClips?: string[];
+    listenAfter: boolean;
+    voiceMode?: ChineseVoiceMode;
+  }) => {
+    if (!openRef.current) return;
+    const clean = params.spokenText.trim();
+    const clips = params.audioClips || [];
+    if (!clean && clips.length === 0) {
+      handleAfterTutorSpeaks(params.listenAfter);
       return;
     }
 
     clearTimers();
     stopMic();
+    setAudioBlocked(false);
     setPhase('speaking');
-    speakChinese(clean, speechRateRef.current, {
-      voice: voiceMode,
-      onEnd: () => {
-        if (!openRef.current) return;
-        if (listenAfter && autoHandsFreeRef.current && !submittingRef.current) {
-          resumeTimerRef.current = window.setTimeout(() => {
-            if (openRef.current && !submittingRef.current) {
-              startListeningTurn();
-            }
-          }, 340);
-        } else {
-          setPhase('idle');
-        }
+
+    const commonCallbacks = {
+      onStart: () => {
+        if (openRef.current) setAudioBlocked(false);
       },
-      onError: () => {
+      onEnd: () => {
+        handleAfterTutorSpeaks(params.listenAfter);
+      },
+      onError: (reason?: string) => {
         if (!openRef.current) return;
-        if (listenAfter && autoHandsFreeRef.current && !submittingRef.current) {
-          startListeningTurn();
-        } else {
+        if (reason === 'autoplay_blocked') {
+          setAudioBlocked(true);
           setPhase('idle');
+          return;
         }
+        handleAfterTutorSpeaks(params.listenAfter);
       }
-    });
+    };
+
+    if (clips.length > 0 && (params.voiceMode || 'bilingual') === 'bilingual') {
+      playAudioClips(clips, {
+        voice: 'bilingual',
+        fallbackText: clean,
+        rate: speechRateRef.current,
+        ...commonCallbacks
+      });
+    } else {
+      speakChinese(clean, speechRateRef.current, {
+        voice: params.voiceMode || 'bilingual',
+        ...commonCallbacks
+      });
+    }
   };
 
   const submitSpokenTurn = async (spokenText: string, usedLang?: SpeechInputLang) => {
@@ -255,7 +281,8 @@ export function AiVoiceCallModal({
         body: JSON.stringify({
           ...(sessionId ? { sessionId } : {}),
           transcript: clean,
-          speechLang: usedLang || speechLangRef.current
+          speechLang: usedLang || speechLangRef.current,
+          speechRate: speechRateRef.current
         })
       });
 
@@ -268,6 +295,7 @@ export function AiVoiceCallModal({
         pinyin: res.replyPinyin,
         vi: res.replyVi,
         speakText: spokenOut,
+        audioClips: res.audioClips,
         isChinesePractice: res.isChinesePractice,
         score: res.turnScore,
         strengthNote: res.strengthNote
@@ -289,7 +317,12 @@ export function AiVoiceCallModal({
 
       onTurnCommitted(res);
       submittingRef.current = false;
-      playTutorVoice(spokenOut, true, 'bilingual');
+      playTutorAudio({
+        spokenText: spokenOut,
+        audioClips: res.audioClips,
+        listenAfter: true,
+        voiceMode: 'bilingual'
+      });
     } catch (err: any) {
       submittingRef.current = false;
       setPhase('idle');
@@ -298,6 +331,7 @@ export function AiVoiceCallModal({
   };
 
   const handleSwitchSpeechLang = (nextLang: SpeechInputLang) => {
+    unlockAudioPlayback();
     if (nextLang === speechLang) return;
     setSpeechLang(nextLang);
     speechLangRef.current = nextLang;
@@ -322,15 +356,20 @@ export function AiVoiceCallModal({
     setTotalErrors(0);
     setKeyboardOpen(false);
     setTypedTurn('');
+    setAudioBlocked(false);
 
     const greeting = {
       hanzi: '你好！',
       pinyin: 'Nǐ hǎo!',
-      vi: 'Chào bạn! Bạn muốn hỏi tiếng Trung hay trò chuyện chủ đề gì cứ nói ngay nhé.',
+      vi: 'Chào bạn! Bạn cứ hỏi hoặc nói chuyện tiếng Trung với mình ngay nhé.',
       speakText: 'Chào bạn! Bạn cứ hỏi hoặc nói chuyện tiếng Trung với mình ngay nhé.'
     };
     setLastReply(greeting);
-    playTutorVoice(greeting.speakText, true, 'bilingual');
+    playTutorAudio({
+      spokenText: greeting.speakText,
+      listenAfter: true,
+      voiceMode: 'vi'
+    });
 
     const timer = window.setInterval(() => {
       setCallSeconds((s) => s + 1);
@@ -353,6 +392,7 @@ export function AiVoiceCallModal({
   };
 
   const handleOrbTap = () => {
+    unlockAudioPlayback();
     if (phase === 'listening') {
       stopMic();
       setPhase('idle');
@@ -372,9 +412,9 @@ export function AiVoiceCallModal({
         ? 'Đang nghe bạn nói (Việt – Trung)...'
         : 'Đang nghe bạn nói tiếng Trung...'
       : phase === 'thinking'
-      ? 'Gia sư đang trả lời...'
+      ? 'Gia sư đang suy nghĩ & trả lời...'
       : phase === 'speaking'
-      ? 'Gia sư đang nói · Chạm để nói xen'
+      ? 'Gia sư đang nói · Chạm vòng tròn để nói xen'
       : 'Chạm vào vòng tròn hoặc micro để nói';
 
   const hasPureHanziReplay = Boolean(
@@ -416,7 +456,10 @@ export function AiVoiceCallModal({
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
-            onClick={() => setSpeechRate((r) => (r === 1 ? 0.8 : 1))}
+            onClick={() => {
+              unlockAudioPlayback();
+              setSpeechRate((r) => (r === 1 ? 0.8 : 1));
+            }}
             title="Chỉnh tốc độ nói của Gia sư AI"
             className="px-2.5 h-8 rounded-full bg-white/10 hover:bg-white/15 border border-white/10 text-[11px] font-bold tabular-nums transition"
           >
@@ -528,6 +571,23 @@ export function AiVoiceCallModal({
 
           <div className="text-center space-y-1.5">
             <div className="text-xs sm:text-sm font-bold text-slate-200">{phaseLabel}</div>
+            {audioBlocked && lastReply && (
+              <button
+                type="button"
+                onClick={() => {
+                  unlockAudioPlayback();
+                  playTutorAudio({
+                    spokenText: lastReply.speakText,
+                    audioClips: lastReply.audioClips,
+                    listenAfter: true,
+                    voiceMode: 'bilingual'
+                  });
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-amber-400 text-lacquer text-xs font-extrabold shadow-lg hover:bg-amber-300 active:scale-95 transition"
+              >
+                <Volume2 className="w-4 h-4" /> Bấm để bật loa nghe Gia sư nói
+              </button>
+            )}
             {liveTranscript && (
               <div className="px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-sm font-han text-emerald-200 max-w-md mx-auto">
                 “{liveTranscript}”
@@ -571,7 +631,14 @@ export function AiVoiceCallModal({
                     <span className="font-bold text-emerald-300">{err.correction}</span>
                     <button
                       type="button"
-                      onClick={() => playTutorVoice(err.correction, false, 'female')}
+                      onClick={() => {
+                        unlockAudioPlayback();
+                        playTutorAudio({
+                          spokenText: err.correction,
+                          listenAfter: false,
+                          voiceMode: 'female'
+                        });
+                      }}
                       title="Nghe cách nói chuẩn"
                       className="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold text-white"
                     >
@@ -622,7 +689,15 @@ export function AiVoiceCallModal({
             <div className="pt-1.5 flex flex-wrap items-center justify-center gap-2">
               <button
                 type="button"
-                onClick={() => playTutorVoice(lastReply.speakText, false, 'bilingual')}
+                onClick={() => {
+                  unlockAudioPlayback();
+                  playTutorAudio({
+                    spokenText: lastReply.speakText,
+                    audioClips: lastReply.audioClips,
+                    listenAfter: false,
+                    voiceMode: 'bilingual'
+                  });
+                }}
                 className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-bold text-slate-100 transition"
               >
                 <Volume2 className="w-3.5 h-3.5" /> Nghe lại
@@ -630,7 +705,14 @@ export function AiVoiceCallModal({
               {hasPureHanziReplay && (
                 <button
                   type="button"
-                  onClick={() => playTutorVoice(lastReply.hanzi, false, 'female')}
+                  onClick={() => {
+                    unlockAudioPlayback();
+                    playTutorAudio({
+                      spokenText: lastReply.hanzi,
+                      listenAfter: false,
+                      voiceMode: 'female'
+                    });
+                  }}
                   className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-indigo-500/25 hover:bg-indigo-500/35 border border-indigo-400/35 text-[11px] font-bold text-indigo-100 transition"
                 >
                   <Volume2 className="w-3.5 h-3.5" /> Đọc tiếng Trung
@@ -657,6 +739,7 @@ export function AiVoiceCallModal({
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            unlockAudioPlayback();
             if (!typedTurn.trim()) return;
             const text = typedTurn.trim();
             setTypedTurn('');
@@ -684,7 +767,10 @@ export function AiVoiceCallModal({
       <div className="relative z-10 px-6 pb-6 pt-3 safe-bottom flex items-center justify-center gap-6">
         <button
           type="button"
-          onClick={() => setKeyboardOpen((v) => !v)}
+          onClick={() => {
+            unlockAudioPlayback();
+            setKeyboardOpen((v) => !v);
+          }}
           title="Nhập câu bằng bàn phím"
           aria-label="Mở bàn phím nhập nhanh"
           className={`w-12 h-12 rounded-full border flex items-center justify-center active:scale-95 transition ${

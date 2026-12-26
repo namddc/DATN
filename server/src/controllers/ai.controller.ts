@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { z } from 'zod';
 import { AI_LIMITS } from '../config/ai-prompts';
 import { generateVoiceTutorTurn, quickCopilotReply, streamTutorReply } from '../lib/ai-client';
+import { generateBilingualTtsClips } from '../lib/tts-service';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { aiRepository } from '../repositories/ai.repository';
 import { userRepository } from '../repositories/user.repository';
@@ -228,7 +229,8 @@ export const aiController = {
     const schema = z.object({
       sessionId: z.string().min(1).max(64).optional(),
       transcript: z.string().trim().min(1, 'Chưa nhận được nội dung bạn nói.').max(1000, 'Nội dung nói quá dài.'),
-      speechLang: z.enum(['vi-VN', 'zh-CN']).optional()
+      speechLang: z.enum(['vi-VN', 'zh-CN']).optional(),
+      speechRate: z.number().min(0.6).max(1.3).optional()
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
@@ -237,7 +239,7 @@ export const aiController = {
     }
 
     const userId = req.user!.userId;
-    const { transcript, sessionId, speechLang } = parsed.data;
+    const { transcript, sessionId, speechLang, speechRate } = parsed.data;
 
     let session = sessionId ? await aiRepository.findSession(sessionId, userId) : null;
     if (!session) {
@@ -267,6 +269,15 @@ export const aiController = {
       userLevel: user?.currentLevel || 'HSK 2',
       memoryContext,
       speechLang
+    });
+
+    // Generate bilingual audio clips IN PARALLEL with DB persistence so voice plays back immediately
+    const audioClipsPromise = generateBilingualTtsClips(
+      turn.speakText || turn.replyVi || turn.replyHanzi,
+      speechRate || 1
+    ).catch((err) => {
+      console.warn('[Voice Tutor] Pre-synth audioClips failed, client will fallback to /api/tts:', err);
+      return [] as string[];
     });
 
     let savedUserMessage: any = null;
@@ -353,8 +364,11 @@ export const aiController = {
       )
       .catch(() => undefined);
 
+    const audioClips = await audioClipsPromise;
+
     res.json({
       ...turn,
+      audioClips,
       roadmapAdjusted,
       sessionId: session?.id,
       sessionTitle: updatedTitle,

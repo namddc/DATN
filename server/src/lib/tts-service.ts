@@ -308,6 +308,42 @@ function parseDialogueTurns(rawText: string): DialogueTurn[] | null {
   return turns.length >= 2 ? turns : null;
 }
 
+/**
+ * Generates an array of clean, single-codec MP3 buffers (one per language segment)
+ * so the frontend Web Audio API can decode & play them back-to-back with 0ms gap,
+ * zero mixed-bitrate glitch on Safari/Chrome, and zero extra HTTP round-trips.
+ */
+export async function generateBilingualTtsClips(rawText: string, rateNum = 1): Promise<string[]> {
+  const cleanText = rawText.trim().slice(0, 650);
+  if (!cleanText) return [];
+  const edgeRate = normalizeRateToEdge(rateNum);
+  const segments = splitBilingualSegments(cleanText).slice(0, 12);
+  if (segments.length === 0) return [];
+
+  const buffers = await Promise.all(
+    segments.map(async (seg) => {
+      const segHash = crypto
+        .createHash('sha1')
+        .update(`clip1|${seg.voice}|${edgeRate}|${seg.text}`)
+        .digest('hex');
+      const segCache = path.join(CACHE_DIR, `${segHash}.mp3`);
+      if (fs.existsSync(segCache)) {
+        return fs.promises.readFile(segCache);
+      }
+      const buf = await synthesizeSegmentResilient(seg, edgeRate);
+      if (buf.length > 100) {
+        fs.promises
+          .writeFile(segCache, buf)
+          .then(() => pruneTtsCacheIfNeeded())
+          .catch(() => undefined);
+      }
+      return buf;
+    })
+  );
+
+  return buffers.filter((b) => b.length > 100).map((b) => b.toString('base64'));
+}
+
 export async function generateChineseTtsMp3(
   rawText: string,
   voiceMode: TtsVoiceMode = 'female',
@@ -321,7 +357,7 @@ export async function generateChineseTtsMp3(
   const edgeRate = normalizeRateToEdge(rateNum);
   const hash = crypto
     .createHash('sha1')
-    .update(`v2|${voiceMode}|${edgeRate}|${cleanText}`)
+    .update(`v3|${voiceMode}|${edgeRate}|${cleanText}`)
     .digest('hex');
   const cachePath = path.join(CACHE_DIR, `${hash}.mp3`);
 
@@ -337,9 +373,10 @@ export async function generateChineseTtsMp3(
       if (segments.length === 1) {
         audioBuf = await synthesizeSegmentResilient(segments[0], edgeRate);
       } else {
-        // Synthesize segments in parallel for low-latency live voice conversation
+        // For single-file MP3 endpoint, use uniform 24kHz 64kbps codec across all segments
+        // so strict decoders (Safari/iOS/Windows Media) never choke on mixed-bitrate boundaries.
         const segBuffers = await Promise.all(
-          segments.map((seg) => synthesizeSegmentResilient(seg, edgeRate))
+          segments.map((seg) => synthesizeGoogleText(seg.text, seg.lang))
         );
         audioBuf = Buffer.concat(segBuffers);
       }

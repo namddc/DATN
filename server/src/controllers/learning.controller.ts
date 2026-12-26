@@ -146,9 +146,29 @@ export const learningController = {
 
     try {
       const mp3 = await generateChineseTtsMp3(text, voice, rate);
+      const total = mp3.length;
+      const range = req.headers.range;
       res.setHeader('Content-Type', 'audio/mpeg');
-      res.setHeader('Content-Length', String(mp3.length));
+      res.setHeader('Accept-Ranges', 'bytes');
       res.setHeader('Cache-Control', 'public, max-age=2592000');
+
+      if (range && /^bytes=\d*-\d*$/.test(range)) {
+        const [rawStart, rawEnd] = range.replace('bytes=', '').split('-');
+        const start = rawStart ? parseInt(rawStart, 10) : 0;
+        const end = rawEnd ? Math.min(parseInt(rawEnd, 10), total - 1) : total - 1;
+        if (start >= total || start > end) {
+          res.status(416).setHeader('Content-Range', `bytes */${total}`).end();
+          return;
+        }
+        const slice = mp3.subarray(start, end + 1);
+        res.status(206);
+        res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
+        res.setHeader('Content-Length', String(slice.length));
+        res.end(slice);
+        return;
+      }
+
+      res.setHeader('Content-Length', String(total));
       res.end(mp3);
     } catch (err) {
       console.error('[TTS Route Error]', err);
