@@ -1,0 +1,134 @@
+{
+  "ex:đứng núi này trông núi nọ": {
+    "query": "đứng núi này trông núi nọ",
+    "queryType": "idiom",
+    "summaryVi": "Thành ngữ chỉ sự không biết đủ, chê cái hiện tại để mơ tưởng cái khác.",
+    "usageNote": "Dùng khi phê phán người thiếu kiên định, dễ thay đổi mục tiêu hoặc tình cảm.",
+    "equivalents": [
+      {
+        "hanzi": "这山望着那山高",
+        "traditional": "這山望著那山高",
+        "pinyin": "zhè shān wàng zhe nà shān gāo",
+        "hanViet": "NÀ SƠN VỌNG TRƯỚC NÀ SƠN CAO",
+        "pos": "Thành ngữ",
+        "register": "Khẩu ngữ",
+        "nuanceVi": "Nghĩa đen sát nhất với câu Việt, dùng phổ biến trong đời thường",
+        "exampleHanzi": "他总这山望着那山高，所以工作换了很多次。",
+        "examplePinyin": "Tā zǒng zhèshān wàngzhe nàshān gāo, suǒyǐ gōngzuò huàn le hěn duō cì.",
+        "exampleVi": "Anh ấy luôn đứng núi này trông núi nọ nên đã đổi việc nhiều lần."
+      },
+      {
+        "hanzi": "见异思迁",
+        "traditional": "見異思遷",
+        "pinyin": "jiàn yì sī qiān",
+        "hanViet": "KIẾN DỊ TƯ THIÊN",
+        "pos": "Thành ngữ",
+        "register": "Văn viết/Trang trọng",
+        "nuanceVi": "Thiên về tính cách thiếu lập trường, thấy cái mới là muốn thay đổi",
+        "exampleHanzi": "做人不能见异思迁，要坚守自己的原则。",
+        "examplePinyin": "Zuòrén bùnéng jiànyìsīqiān, yào jiānshǒu zìjǐ de yuánzé.",
+        "exampleVi": "Làm người không được thấy lạ thì nghĩ dời, phải giữ vững nguyên tắc của mình."
+      }
+    ],
+    "isAiEnriched": true
+  },
+  "fl:dung nui nay trong nui no": {
+    "query": "đứng núi này trông núi nọ",
+    "queryType": "idiom",
+    "summaryVi": "Thành ngữ chỉ sự không biết đủ, chê cái hiện tại để mơ tưởng cái khác.",
+    "usageNote": "Dùng khi phê phán người thiếu kiên định, dễ thay đổi mục tiêu hoặc tình cảm.",
+    "equivalents": [
+      {
+        "hanzi": "这山望着那山高",
+        "traditional": "這山望著那山高",
+        "pinyin": "zhè shān wàng zhe nà shān gāo",
+        "hanViet": "NÀ SƠN VỌNG TRƯỚC NÀ SƠN CAO",
+        "pos": "Thành ngữ",
+        "register": "Khẩu ngữ",
+        "nuanceVi": "Nghĩa đen sát nhất với câu Việt, dùng phổ biến trong đời thường",
+        "exampleHanzi": "他总这山望着那山高，所以工作换了很多次。",
+        "examplePinyin": "Tā zǒng zhèshān wàngzhe nàshān gāo, suǒyǐ gōngzuò huàn le hěn duō cì.",
+        "exampleVi": "Anh ấy luôn đứng núi này trông núi nọ nên đã đổi việc nhiều lần."
+      },
+      {
+        "hanzi": "见异思迁",
+        "traditional": "見異思遷",
+        "pinyin": "jiàn yì sī qiān",
+        "hanViet": "KIẾN DỊ TƯ THIÊN",
+        "pos": "Thành ngữ",
+        "register": "Văn viết/Trang trọng",
+        "nuanceVi": "Thiên về tính cách thiếu lập trường, thấy cái mới là muốn thay đổi",
+        "exampleHanzi": "做人不能见异思迁，要坚守自己的原则。",
+        "examplePinyin": "Zuòrén bùnéng jiànyìsīqiān, yào jiānshǒu zìjǐ de yuánzé.",
+        "exampleVi": "Làm người không được thấy lạ thì nghĩ dời, phải giữ vững nguyên tắc của mình."
+      }
+    ],
+    "isAiEnriched": true
+  },
+  "ex:quả đu đủ": {
+    "query": "QUẢ ĐU ĐỦ",
+    "queryType": "word",
+    "summaryVi": "Quả đu đủ, trái cây nhiệt đới phổ biến.",
+    "usageNote": "Dùng 木瓜 cho quả ăn được. Tránh nhầm với 番木瓜 (tên khoa học) hoặc ngữ cảnh y học cổ truyền.",
+    "equivalents": [
+      {
+        "hanzi": "木瓜",
+        "traditional": "木瓜",
+        "pinyin": "mù guā",
+        "hanViet": "MỘC QUẢ",
+        "pos": "Danh từ",
+        "register": "Thông dụng",
+        "nuanceVi": "Từ chuẩn nhất để chỉ quả đu đủ trong đời sống hằng ngày và ẩm thực.",
+        "exampleHanzi": "我想买一个熟透的木瓜。",
+        "examplePinyin": "Wǒ xiǎng mǎi yī gè shú tòu de mùguā.",
+        "exampleVi": "Tôi muốn mua một quả đu đủ chín kỹ."
+      },
+      {
+        "hanzi": "番木瓜",
+        "traditional": "番木瓜",
+        "pinyin": "fān mù guā",
+        "hanViet": "PHIÊN MỘC QUẢ",
+        "pos": "Danh từ",
+        "register": "Trang trọng/Khoa học",
+        "nuanceVi": "Tên gọi chính xác về mặt thực vật học, ít dùng trong khẩu ngữ thường nhật.",
+        "exampleHanzi": "番木瓜富含维生素C。",
+        "examplePinyin": "Fānmùguā fù hán wéishēngsù C.",
+        "exampleVi": "Đu đủ chứa nhiều vitamin C."
+      }
+    ],
+    "isAiEnriched": true
+  },
+  "fl:qua du du": {
+    "query": "QUẢ ĐU ĐỦ",
+    "queryType": "word",
+    "summaryVi": "Quả đu đủ, trái cây nhiệt đới phổ biến.",
+    "usageNote": "Dùng 木瓜 cho quả ăn được. Tránh nhầm với 番木瓜 (tên khoa học) hoặc ngữ cảnh y học cổ truyền.",
+    "equivalents": [
+      {
+        "hanzi": "木瓜",
+        "traditional": "木瓜",
+        "pinyin": "mù guā",
+        "hanViet": "MỘC QUẢ",
+        "pos": "Danh từ",
+        "register": "Thông dụng",
+        "nuanceVi": "Từ chuẩn nhất để chỉ quả đu đủ trong đời sống hằng ngày và ẩm thực.",
+        "exampleHanzi": "我想买一个熟透的木瓜。",
+        "examplePinyin": "Wǒ xiǎng mǎi yī gè shú tòu de mùguā.",
+        "exampleVi": "Tôi muốn mua một quả đu đủ chín kỹ."
+      },
+      {
+        "hanzi": "番木瓜",
+        "traditional": "番木瓜",
+        "pinyin": "fān mù guā",
+        "hanViet": "PHIÊN MỘC QUẢ",
+        "pos": "Danh từ",
+        "register": "Trang trọng/Khoa học",
+        "nuanceVi": "Tên gọi chính xác về mặt thực vật học, ít dùng trong khẩu ngữ thường nhật.",
+        "exampleHanzi": "番木瓜富含维生素C。",
+        "examplePinyin": "Fānmùguā fù hán wéishēngsù C.",
+        "exampleVi": "Đu đủ chứa nhiều vitamin C."
+      }
+    ],
+    "isAiEnriched": true
+  }
+}

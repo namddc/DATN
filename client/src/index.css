@@ -1,0 +1,228 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    font-family: "Be Vietnam Pro", "Noto Sans SC", sans-serif;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  code,
+  kbd,
+  samp,
+  pre,
+  button,
+  input,
+  optgroup,
+  select,
+  textarea,
+  svg,
+  svg text {
+    font-family: "Be Vietnam Pro", "Noto Sans SC", sans-serif;
+  }
+}
+
+.chat-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+}
+
+.chat-bubble-text {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+.safe-bottom {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.touch-canvas {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.font-han,
+.font-serifhan {
+  font-family: "Be Vietnam Pro", "Noto Sans SC", sans-serif;
+  text-rendering: optimizeLegibility;
+}
+
+.font-pinyin,
+.pinyin-text {
+  font-family: "Be Vietnam Pro", "Noto Sans SC", sans-serif;
+  font-feature-settings: normal;
+  letter-spacing: 0.01em;
+  text-rendering: optimizeLegibility;
+}
+
+.font-mono {
+  font-family: "Be Vietnam Pro", "Noto Sans SC", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Atmospheric Xuan Paper Canvas */
+.xuan-canvas {
+  background-color: #FBF9F5;
+  background-image:
+    radial-gradient(at 8% 6%, rgba(13, 148, 136, 0.08) 0px, transparent 42%),
+    radial-gradient(at 92% 10%, rgba(200, 138, 46, 0.10) 0px, transparent 40%),
+    radial-gradient(at 82% 88%, rgba(209, 52, 47, 0.06) 0px, transparent 42%);
+  background-attachment: scroll;
+}
+
+@media (min-width: 1024px) {
+  .xuan-canvas {
+    background-attachment: fixed;
+  }
+}
+
+.luminous-card {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(20, 22, 31, 0.075);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 16px 40px -18px rgba(20, 22, 31, 0.10),
+    0 2px 6px rgba(20, 22, 31, 0.03);
+}
+
+.seal-stamp {
+  background: linear-gradient(145deg, #DC3E39 0%, #B82722 100%);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.35),
+    0 8px 18px -6px rgba(209, 52, 47, 0.45);
+}
+
+.gold-hairline {
+  border: 1px solid rgba(200, 138, 46, 0.32);
+}
+
+.seal-text-grad {
+  background: linear-gradient(125deg, #D1342F 0%, #C88A2E 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.ai-aura {
+  background: linear-gradient(135deg, #4F46E5 0%, #7C3AED 55%, #DB2777 100%);
+}
+
+.ai-border-card {
+  position: relative;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(124, 58, 237, 0.22);
+  box-shadow: 0 14px 36px -16px rgba(79, 70, 229, 0.18);
+}
+
+.lacquer-panel {
+  background: linear-gradient(140deg, #14161F 0%, #1F2333 60%, #171A26 100%);
+}
+
+.flashcard-scene { perspective: 1500px; }
+.flashcard-inner {
+  position: relative;
+  width: 100%;
+  min-height: 330px;
+  transition: transform 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-style: preserve-3d;
+}
+@media (min-width: 640px) {
+  .flashcard-inner {
+    min-height: 380px;
+  }
+}
+.flashcard-inner.is-flipped { transform: rotateY(180deg); }
+.flashcard-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.flashcard-back { transform: rotateY(180deg); }
+
+.mizige-seal {
+  position: relative;
+  background-color: #FFFDF9;
+  background-image:
+    linear-gradient(to right, transparent 49.5%, rgba(209, 52, 47, 0.24) 49.5%, rgba(209, 52, 47, 0.24) 50.5%, transparent 50.5%),
+    linear-gradient(to bottom, transparent 49.5%, rgba(209, 52, 47, 0.24) 49.5%, rgba(209, 52, 47, 0.24) 50.5%, transparent 50.5%),
+    linear-gradient(to bottom right, transparent 49.6%, rgba(209, 52, 47, 0.14) 49.6%, rgba(209, 52, 47, 0.14) 50.4%, transparent 50.4%),
+    linear-gradient(to top right, transparent 49.6%, rgba(209, 52, 47, 0.14) 49.6%, rgba(209, 52, 47, 0.14) 50.4%, transparent 50.4%);
+}
+
+.mizige-faint {
+  background-image:
+    linear-gradient(to right, transparent 49.5%, rgba(200, 138, 46, 0.09) 49.5%, rgba(200, 138, 46, 0.09) 50.5%, transparent 50.5%),
+    linear-gradient(to bottom, transparent 49.5%, rgba(200, 138, 46, 0.09) 49.5%, rgba(200, 138, 46, 0.09) 50.5%, transparent 50.5%);
+}
+
+[data-pinyin-mode="hide"] .pinyin-text,
+.pinyin-hidden .pinyin-text {
+  opacity: 0;
+  filter: blur(6px);
+  user-select: none;
+  pointer-events: none;
+  transition: all 0.2s ease;
+}
+
+[data-pinyin-mode="hover"] .pinyin-text {
+  opacity: 0.14;
+  filter: blur(4px);
+  cursor: help;
+  user-select: none;
+  transition: all 0.2s ease;
+}
+
+[data-pinyin-mode="hover"] .pinyin-text:hover,
+[data-pinyin-mode="hover"] ruby:hover .pinyin-text,
+[data-pinyin-mode="hover"] button:hover .pinyin-text,
+[data-pinyin-mode="hover"] tr:hover .pinyin-text,
+[data-pinyin-mode="hover"] .pinyin-scope:hover .pinyin-text {
+  opacity: 1;
+  filter: blur(0);
+  user-select: auto;
+}
+
+.pinyin-text { transition: all 0.2s ease; }
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+.float-slow { animation: floatSlow 5.5s ease-in-out infinite; }
+
+.fade-in { animation: fadeIn 0.24s ease-out; }
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.slide-in-right { animation: slideInRight 0.24s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes slideInRight {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.slide-in-left { animation: slideInLeft 0.24s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes slideInLeft {
+  from { opacity: 0; transform: translateX(-28px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes voiceWave {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+.voice-bar {
+  animation: voiceWave 0.9s ease-in-out infinite;
+  transform-origin: center;
+}

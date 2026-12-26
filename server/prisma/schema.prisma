@@ -1,0 +1,312 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  LEARNER
+  ADMIN
+}
+
+enum VocabStatus {
+  new
+  learning
+  mastered
+}
+
+enum StageStatus {
+  done
+  active
+  upcoming
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         Role     @default(LEARNER)
+  currentLevel String   @default("HSK 1")
+  targetLevel  String   @default("HSK 2")
+  streak       Int      @default(1)
+  dailyGoalPct Int      @default(40)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  vocabProgress      UserVocabProgress[]
+  grammarProgress    UserGrammarProgress[]
+  writingSubmissions WritingSubmission[]
+  examAttempts       ExamAttempt[]
+  roadmapStages      RoadmapStage[]
+  dailyCheckinLogs   DailyCheckinLog[]
+  chatSessions       ChatSession[]
+  studyActivities    StudyActivity[]
+  aiProfile          LearnerAiProfile?
+}
+
+model Vocabulary {
+  id            Int      @id @default(autoincrement())
+  hanzi         String
+  pinyin        String
+  meaning       String
+  pos           String   @default("Danh từ")
+  hskLevel      Int      @default(1)
+  topic         String   @default("Chung")
+  exampleHanzi  String
+  examplePinyin String
+  exampleVi     String
+  createdAt     DateTime @default(now())
+
+  userProgress UserVocabProgress[]
+
+  @@index([hskLevel])
+}
+
+model UserVocabProgress {
+  id          Int         @id @default(autoincrement())
+  userId      String
+  vocabId     Int
+  status      VocabStatus @default(new)
+  reviewCount Int         @default(0)
+  updatedAt   DateTime    @updatedAt
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vocab Vocabulary @relation(fields: [vocabId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, vocabId])
+}
+
+model GrammarLesson {
+  id           Int      @id @default(autoincrement())
+  slug         String   @unique
+  title        String
+  hskLevel     Int      @default(2)
+  summary      String
+  formula      String
+  notesJson    Json
+  examplesJson Json
+  quizzesJson  Json
+  createdAt    DateTime @default(now())
+
+  userProgress UserGrammarProgress[]
+}
+
+model UserGrammarProgress {
+  id        Int      @id @default(autoincrement())
+  userId    String
+  lessonId  Int
+  completed Boolean  @default(false)
+  score     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  user   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson GrammarLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+}
+
+model ListeningExercise {
+  id            Int    @id @default(autoincrement())
+  title         String
+  hskLevel      Int    @default(2)
+  audioText     String
+  audioUrl      String?
+  pinyin        String
+  translation   String
+  questionsJson Json
+}
+
+model ReadingExercise {
+  id             Int    @id @default(autoincrement())
+  title          String
+  hskLevel       Int    @default(2)
+  paragraphsJson Json
+  questionsJson  Json
+}
+
+model WritingPrompt {
+  id          Int    @id @default(autoincrement())
+  title       String
+  hskLevel    Int    @default(2)
+  instruction String
+  sampleHint  String
+
+  submissions WritingSubmission[]
+}
+
+model WritingSubmission {
+  id                  Int      @id @default(autoincrement())
+  userId              String
+  promptId            Int?
+  inputMode           String   @default("keyboard")
+  content             String
+  hasHandwritingImage Boolean  @default(false)
+  scoreOverall        Float
+  scoreGrammar        Float
+  scoreVocab          Float
+  scoreCoherence      Float
+  feedbackJson        Json
+  createdAt           DateTime @default(now())
+
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  prompt WritingPrompt? @relation(fields: [promptId], references: [id], onDelete: SetNull)
+}
+
+model HskExam {
+  id          Int      @id @default(autoincrement())
+  level       Int
+  title       String
+  durationMin Int      @default(30)
+  description String
+  createdAt   DateTime @default(now())
+
+  questions HskQuestion[]
+  attempts  ExamAttempt[]
+}
+
+model HskQuestion {
+  id               Int     @id @default(autoincrement())
+  examId           Int
+  orderIndex       Int
+  part             String
+  questionType     String  @default("choice")
+  prompt           String
+  audioText        String?
+  audioUrl         String?
+  imageUrl         String?
+  pinyin           String?
+  optionsJson      Json
+  optionImagesJson Json?
+  correctIndex     Int
+  answerText       String?
+  explain          String
+
+  exam HskExam @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@index([examId, orderIndex])
+}
+
+model ExamAttempt {
+  id             Int      @id @default(autoincrement())
+  userId         String
+  examId         Int
+  score          Int
+  totalQuestions Int
+  answersJson    Json
+  durationSec    Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  user User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exam HskExam @relation(fields: [examId], references: [id], onDelete: Cascade)
+}
+
+model RoadmapStage {
+  id            Int         @id @default(autoincrement())
+  userId        String
+  orderIndex    Int
+  weekLabel     String
+  title         String
+  status        StageStatus @default(upcoming)
+  aiReason      String
+  lessonsJson   Json
+  targetScreen  String      @default("dashboard")
+  ctaLabel      String      @default("Bắt đầu học")
+  isAiGenerated Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, orderIndex])
+}
+
+model DailyCheckinLog {
+  id            Int      @id @default(autoincrement())
+  userId        String
+  dayNumber     Int
+  topic         String
+  aiPromptHanzi String
+  aiPromptPinyin String
+  aiPromptVi    String
+  userResponse  String
+  score         Float
+  issue         String
+  correction    String
+  actionTaken   String
+  createdAt     DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model ChatSession {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  mode      String   @default("qa")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages ChatMessage[]
+}
+
+model ChatMessage {
+  id           Int      @id @default(autoincrement())
+  sessionId    String
+  role         String
+  content      String
+  hanzi        String?
+  pinyin       String?
+  rating       Int?
+  feedbackNote String?
+  createdAt    DateTime @default(now())
+
+  session ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+}
+
+model StudyActivity {
+  id           Int      @id @default(autoincrement())
+  userId       String
+  title        String
+  category     String
+  scoreLabel   String
+  minutesSpent Int      @default(15)
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model LearnerAiProfile {
+  id                    Int       @id @default(autoincrement())
+  userId                String    @unique
+  estimatedHsk          Float     @default(1.0)
+  levelLabel            String    @default("HSK 1 · Nền tảng")
+  totalAnalyzedTurns    Int       @default(0)
+  vocabScore            Int       @default(55)
+  grammarScore          Int       @default(55)
+  fluencyScore          Int       @default(55)
+  naturalnessScore      Int       @default(55)
+  lexicalStatsJson      Json      @default("{}")
+  recurringErrorsJson   Json      @default("[]")
+  strengthsJson         Json      @default("[]")
+  focusTopicsJson       Json      @default("[]")
+  memorySummary         String    @default("")
+  nextCheckinPromptJson Json?
+  scoreHistoryJson      Json      @default("[]")
+  lastAnalyzedAt        DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

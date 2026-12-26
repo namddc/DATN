@@ -1,0 +1,1044 @@
+{
+  "你好": {
+    "word": "你好",
+    "traditional": "你好",
+    "pinyin": "nǐ hǎo",
+    "hanViet": "NHĨ HẢO",
+    "wordType": "Cụm giao tiếp / Thán từ",
+    "popularity": "Rất phổ biến",
+    "summaryVi": "Xin chào, chào bạn (câu chào phổ biến nhất trong tiếng Trung).",
+    "senses": [
+      {
+        "pos": "Thán từ",
+        "definitions": [
+          {
+            "meaningVi": "Xin chào, chào bạn (dùng khi gặp mặt hoặc bắt đầu trò chuyện)",
+            "exampleHanzi": "你好，很高兴认识你！",
+            "examplePinyin": "Nǐ hǎo, hěn gāoxìng rènshi nǐ!",
+            "exampleVi": "Xin chào, rất vui được làm quen với bạn!"
+          },
+          {
+            "meaningVi": "Alô / Xin chào (khi gọi điện hoặc hỏi đường lịch sự)",
+            "exampleHanzi": "你好，请问图书馆怎么走？",
+            "examplePinyin": "Nǐ hǎo, qǐngwèn túshūguǎn zěnme zǒu?",
+            "exampleVi": "Xin chào, cho hỏi đường đến thư viện đi thế nào?"
+          }
+        ]
+      }
+    ],
+    "synonyms": [
+      "您好",
+      "大家好"
+    ],
+    "antonyms": [
+      "再见",
+      "拜拜"
+    ],
+    "collocations": [
+      {
+        "hanzi": "你好吗",
+        "pinyin": "nǐ hǎo ma",
+        "meaningVi": "Bạn khỏe không?"
+      },
+      {
+        "hanzi": "你们好",
+        "pinyin": "nǐmen hǎo",
+        "meaningVi": "Chào các bạn"
+      },
+      {
+        "hanzi": "您好",
+        "pinyin": "nín hǎo",
+        "meaningVi": "Xin chào (kính trọng)"
+      }
+    ],
+    "usageNote": "Khi chào hai thanh 3 đi liền nhau, 你 biến điệu thành thanh 2: đọc là ní hǎo. Với người lớn tuổi nên dùng 您好 (nín hǎo).",
+    "characters": [
+      {
+        "char": "你",
+        "traditional": "你",
+        "pinyin": "nǐ",
+        "hanViet": "NHĨ",
+        "radical": "亻",
+        "radicalMeaning": "Nhân đứng (người)",
+        "structure": "Trái – Phải (⿰)",
+        "components": [
+          "亻 (người)",
+          "尔 (nhĩ — ngươi)"
+        ],
+        "meaningVi": "Bạn, anh, chị, ngươi",
+        "mnemonic": "Người (亻) đứng đối diện nói chuyện với ta (尔) chính là \"bạn\"."
+      },
+      {
+        "char": "好",
+        "traditional": "好",
+        "pinyin": "hǎo",
+        "hanViet": "HẢO",
+        "radical": "女",
+        "radicalMeaning": "Nữ (phụ nữ)",
+        "structure": "Trái – Phải (⿰)",
+        "components": [
+          "女 (người mẹ/phụ nữ)",
+          "子 (đứa con)"
+        ],
+        "meaningVi": "Tốt, khỏe, đẹp, hay",
+        "mnemonic": "Mẹ (女) ôm con nhỏ (子) trong vòng tay — hình ảnh hạnh phúc, tốt đẹp (Hảo)."
+      }
+    ],
+    "examples": [
+      {
+        "hanzi": "你好，请问你叫什么名字？",
+        "pinyin": "Nǐ hǎo, qǐngwèn nǐ jiào shénme míngzi?",
+        "vi": "Xin chào, xin hỏi bạn tên là gì?"
+      },
+      {
+        "hanzi": "老师，您好！",
+        "pinyin": "Lǎoshī, nín hǎo!",
+        "vi": "Thưa thầy/cô, em chào thầy/cô ạ!"
+      }
+    ],
+    "isAiEnriched": true
+  },
+  "学习": {
+    "word": "学习",
+    "traditional": "學習",
+    "pinyin": "xuéxí",
+    "hanViet": "HỌC TẬP",
+    "wordType": "Động từ",
+    "popularity": "Rất phổ biến",
+    "summaryVi": "Học tập, học hành, tiếp thu kiến thức và rèn luyện kỹ năng.",
+    "senses": [
+      {
+        "pos": "Động từ",
+        "definitions": [
+          {
+            "meaningVi": "Học tập, học một môn học hoặc kỹ năng mới",
+            "exampleHanzi": "我每天晚上学习一个小时汉语。",
+            "examplePinyin": "Wǒ měitiān wǎnshang xuéxí yí gè xiǎoshí Hànyǔ.",
+            "exampleVi": "Mỗi tối tôi học tiếng Trung một tiếng."
+          },
+          {
+            "meaningVi": "Học hỏi, noi gương (thường đi với 向 + người)",
+            "exampleHanzi": "我要向他学习坚持的精神。",
+            "examplePinyin": "Wǒ yào xiàng tā xuéxí jiānchí de jīngshén.",
+            "exampleVi": "Tôi muốn học hỏi tinh thần kiên trì của anh ấy."
+          }
+        ]
+      }
+    ],
+    "synonyms": [
+      "读书",
+      "用功",
+      "进修"
+    ],
+    "antonyms": [
+      "玩耍",
+      "荒废"
+    ],
+    "collocations": [
+      {
+        "hanzi": "学习汉语",
+        "pinyin": "xuéxí Hànyǔ",
+        "meaningVi": "Học tiếng Trung"
+      },
+      {
+        "hanzi": "学习计划",
+        "pinyin": "xuéxí jìhuà",
+        "meaningVi": "Kế hoạch học tập"
+      },
+      {
+        "hanzi": "努力学习",
+        "pinyin": "nǔlì xuéxí",
+        "meaningVi": "Chăm chỉ học tập"
+      }
+    ],
+    "usageNote": "学习 trang trọng và đầy đủ hơn 学 (xué) đơn lẻ; có thể mang trực tiếp tân ngữ phía sau như 学习汉语, 学习英语.",
+    "characters": [
+      {
+        "char": "学",
+        "traditional": "學",
+        "pinyin": "xué",
+        "hanViet": "HỌC",
+        "radical": "子",
+        "radicalMeaning": "Tử (trẻ con, con cái)",
+        "structure": "Trên – Dưới (⿱)",
+        "components": [
+          "⺌ (ánh sáng/kiến thức)",
+          "冖 (mái nhà trường)",
+          "子 (đứa trẻ)"
+        ],
+        "meaningVi": "Học, trường học, học vấn",
+        "mnemonic": "Đứa trẻ (子) ngồi dưới mái nhà (冖) tiếp thu tri thức (⺌) là Học."
+      },
+      {
+        "char": "习",
+        "traditional": "習",
+        "pinyin": "xí",
+        "hanViet": "TẬP",
+        "radical": "乙",
+        "radicalMeaning": "Ất (nét cong cánh chim)",
+        "structure": "Bao quanh (⿹)",
+        "components": [
+          "刁/羽 (cánh chim non)",
+          "冫 (vỗ cánh nhiều lần)"
+        ],
+        "meaningVi": "Luyện tập, ôn tập, thói quen",
+        "mnemonic": "Chim non vỗ cánh luyện bay đi luyện bay lại nhiều lần → Luyện tập (Tập)."
+      }
+    ],
+    "examples": [
+      {
+        "hanzi": "你为什么想学习中文？",
+        "pinyin": "Nǐ wèishénme xiǎng xuéxí Zhōngwén?",
+        "vi": "Tại sao bạn muốn học tiếng Trung?"
+      },
+      {
+        "hanzi": "学习外语最重要的是每天坚持。",
+        "pinyin": "Xuéxí wàiyǔ zuì zhòngyào de shì měitiān jiānchí.",
+        "vi": "Học ngoại ngữ quan trọng nhất là kiên trì mỗi ngày."
+      }
+    ],
+    "isAiEnriched": true
+  },
+  "把": {
+    "word": "把",
+    "traditional": "把",
+    "pinyin": "bǎ",
+    "hanViet": "BẢ",
+    "wordType": "Giới từ / Lượng từ / Động từ",
+    "popularity": "Rất phổ biến",
+    "summaryVi": "Giới từ câu chữ 把 (đem/lấy... xử lý); lượng từ cho vật có tay cầm (ghế, ô, dao).",
+    "senses": [
+      {
+        "pos": "Giới từ",
+        "definitions": [
+          {
+            "meaningVi": "Đưa tân ngữ lên trước động từ để nhấn mạnh tác động làm thay đổi trạng thái (Câu chữ 把)",
+            "exampleHanzi": "请把窗户关上。",
+            "examplePinyin": "Qǐng bǎ chuānghu guānshàng.",
+            "exampleVi": "Xin hãy đóng cửa sổ lại."
+          }
+        ]
+      },
+      {
+        "pos": "Lượng từ",
+        "definitions": [
+          {
+            "meaningVi": "Cái, chiếc (dùng cho đồ vật có tay cầm: ghế, ô, chìa khóa, dao)",
+            "exampleHanzi": "房间里有三把椅子。",
+            "examplePinyin": "Fángjiān lǐ yǒu sān bǎ yǐzi.",
+            "exampleVi": "Trong phòng có ba chiếc ghế."
+          }
+        ]
+      }
+    ],
+    "synonyms": [
+      "将"
+    ],
+    "antonyms": [
+      "被"
+    ],
+    "collocations": [
+      {
+        "hanzi": "一把椅子",
+        "pinyin": "yì bǎ yǐzi",
+        "meaningVi": "Một chiếc ghế"
+      },
+      {
+        "hanzi": "一把伞",
+        "pinyin": "yì bǎ sǎn",
+        "meaningVi": "Một chiếc ô"
+      },
+      {
+        "hanzi": "把作业做完",
+        "pinyin": "bǎ zuòyè zuòwán",
+        "meaningVi": "Làm xong bài tập"
+      }
+    ],
+    "usageNote": "Lỗi hay gặp nhất của người Việt: phó từ phủ định 没/不 và động từ năng nguyện (想/要/能) PHẢI đứng TRƯỚC 把 (đúng: 我没把作业做完, sai: 我把作业没做完).",
+    "characters": [
+      {
+        "char": "把",
+        "traditional": "把",
+        "pinyin": "bǎ",
+        "hanViet": "BẢ",
+        "radical": "扌",
+        "radicalMeaning": "Tài gẩy (bàn tay)",
+        "structure": "Trái – Phải (⿰)",
+        "components": [
+          "扌 (bàn tay)",
+          "巴 (ba — chỉ âm & nắm lấy)"
+        ],
+        "meaningVi": "Cầm, nắm, đem lấy; lượng từ đồ có tay cầm",
+        "mnemonic": "Dùng bàn tay (扌) nắm giữ chắc lấy (巴) → nghĩa gốc là cầm nắm, xử lý."
+      }
+    ],
+    "examples": [
+      {
+        "hanzi": "我昨天没把作业做完。",
+        "pinyin": "Wǒ zuótiān méi bǎ zuòyè zuò wán.",
+        "vi": "Hôm qua tôi chưa làm xong bài tập."
+      },
+      {
+        "hanzi": "下雨了，别忘了带一把伞。",
+        "pinyin": "Xiàyǔ le, bié wàngle dài yì bǎ sǎn.",
+        "vi": "Trời mưa rồi, đừng quên mang theo một chiếc ô."
+      }
+    ],
+    "isAiEnriched": true
+  },
+  "虽然": {
+    "word": "虽然",
+    "traditional": "雖然",
+    "pinyin": "suīrán",
+    "hanViet": "TUY NHIÊN",
+    "wordType": "Liên từ",
+    "popularity": "Rất phổ biến",
+    "summaryVi": "Mặc dù, tuy rằng (thường đi cặp với 但是 / 可是 ở vế sau).",
+    "senses": [
+      {
+        "pos": "Liên từ",
+        "definitions": [
+          {
+            "meaningVi": "Mặc dù, tuy (dùng ở vế đầu câu phức chuyển ngoặt: 虽然……，但是……)",
+            "exampleHanzi": "虽然汉字有点难，但是我觉得很有意思。",
+            "examplePinyin": "Suīrán Hànzì yǒudiǎn nán, dànshì wǒ juéde hěn yǒuyìsi.",
+            "exampleVi": "Mặc dù chữ Hán hơi khó nhưng tôi thấy rất thú vị."
+          }
+        ]
+      }
+    ],
+    "synonyms": [
+      "尽管",
+      "虽说"
+    ],
+    "antonyms": [
+      "但是",
+      "可是"
+    ],
+    "collocations": [
+      {
+        "hanzi": "虽然……但是……",
+        "pinyin": "suīrán... dànshì...",
+        "meaningVi": "Mặc dù... nhưng..."
+      },
+      {
+        "hanzi": "虽然……可是……",
+        "pinyin": "suīrán... kěshì...",
+        "meaningVi": "Tuy... nhưng mà..."
+      }
+    ],
+    "usageNote": "Trong tiếng Trung, 虽然 có thể đứng trước hoặc sau chủ ngữ; vế sau thường bắt buộc có 但是 hoặc 可是 (khác tiếng Anh không bỏ \"but\").",
+    "characters": [
+      {
+        "char": "虽",
+        "traditional": "雖",
+        "pinyin": "suī",
+        "hanViet": "TUY",
+        "radical": "口",
+        "radicalMeaning": "Khẩu (cái miệng)",
+        "structure": "Trên – Dưới (⿱)",
+        "components": [
+          "口 (miệng)",
+          "虫 (trùng)"
+        ],
+        "meaningVi": "Tuy, dù rằng",
+        "mnemonic": "Miệng (口) nói \"tuy rằng...\" dù chỉ là chuyện nhỏ như con sâu (虫)."
+      },
+      {
+        "char": "然",
+        "traditional": "然",
+        "pinyin": "rán",
+        "hanViet": "NHIÊN",
+        "radical": "灬",
+        "radicalMeaning": "Hỏa (ngọn lửa)",
+        "structure": "Trên – Dưới (⿱)",
+        "components": [
+          "月 (thịt)",
+          "犬 (chó)",
+          "灬 (lửa)"
+        ],
+        "meaningVi": "Như vậy, tự nhiên, nhiên",
+        "mnemonic": "Nghĩa cổ là đốt lửa (灬), về sau dùng làm hậu tố liên từ (虽然, 然后, 突然)."
+      }
+    ],
+    "examples": [
+      {
+        "hanzi": "虽然天气很冷，但是他每天坚持跑步。",
+        "pinyin": "Suīrán tiānqì hěn lěng, dànshì tā měitiān jiānchí pǎobù.",
+        "vi": "Mặc dù trời rất lạnh nhưng anh ấy vẫn kiên trì chạy bộ mỗi ngày."
+      }
+    ],
+    "isAiEnriched": true
+  },
+  "图书馆": {
+    "word": "图书馆",
+    "traditional": "圖書館",
+    "pinyin": "túshūguǎn",
+    "hanViet": "ĐỒ THƯ QUÁN",
+    "wordType": "Danh từ",
+    "popularity": "Rất phổ biến",
+    "summaryVi": "Thư viện (nơi lưu trữ và đọc sách).",
+    "senses": [
+      {
+        "pos": "Danh từ",
+        "definitions": [
+          {
+            "meaningVi": "Thư viện trường học hoặc thư viện công cộng",
+            "exampleHanzi": "这个周末我打算去图书馆复习汉语。",
+            "examplePinyin": "Zhège zhōumò wǒ dǎsuàn qù túshūguǎn fùxí Hànyǔ.",
+            "exampleVi": "Cuối tuần này tôi dự định đến thư viện ôn tập tiếng Trung."
+          }
+        ]
+      }
+    ],
+    "synonyms": [
+      "书馆"
+    ],
+    "antonyms": [],
+    "collocations": [
+      {
+        "hanzi": "学校图书馆",
+        "pinyin": "xuéxiào túshūguǎn",
+        "meaningVi": "Thư viện trường học"
+      },
+      {
+        "hanzi": "去图书馆",
+        "pinyin": "qù túshūguǎn",
+        "meaningVi": "Đi thư viện"
+      },
+      {
+        "hanzi": "借书",
+        "pinyin": "jièshū",
+        "meaningVi": "Mượn sách"
+      }
+    ],
+    "usageNote": "Lượng từ của 图书馆 là 家 (jiā) hoặc 座 (zuò): 一座图书馆 (một tòa thư viện).",
+    "characters": [
+      {
+        "char": "图",
+        "traditional": "圖",
+        "pinyin": "tú",
+        "hanViet": "ĐỒ",
+        "radical": "囗",
+        "radicalMeaning": "Vi (khung vây quanh)",
+        "structure": "Bao quanh (⿴)",
+        "components": [
+          "囗 (khung tranh/bản đồ)",
+          "冬 (đông)"
+        ],
+        "meaningVi": "Bức tranh, bản đồ, biểu đồ",
+        "mnemonic": "Khung vuông (囗) vẽ cảnh mùa đông (冬) bên trong tạo thành bức tranh (Đồ)."
+      },
+      {
+        "char": "书",
+        "traditional": "書",
+        "pinyin": "shū",
+        "hanViet": "THƯ",
+        "radical": "乙",
+        "radicalMeaning": "Ất (nét cong)",
+        "structure": "Độc thể",
+        "components": [
+          "乛",
+          "亅",
+          "丶 (dấu chấm mực)"
+        ],
+        "meaningVi": "Sách, vở, thư từ, viết",
+        "mnemonic": "Giống nét bút chấm mực (丶) viết lên từng dòng giấy để tạo thành quyển sách."
+      },
+      {
+        "char": "馆",
+        "traditional": "館",
+        "pinyin": "guǎn",
+        "hanViet": "QUÁN",
+        "radical": "饣",
+        "radicalMeaning": "Thực (thức ăn/tiếp khách)",
+        "structure": "Trái – Phải (⿰)",
+        "components": [
+          "饣 (tiếp khách)",
+          "官 (cơ quan/tòa nhà)"
+        ],
+        "meaningVi": "Quán, tòa nhà công cộng (thư viện, bảo tàng, nhà hàng)",
+        "mnemonic": "Tòa nhà (官) mở cửa đón tiếp khách (饣) — như 图书馆 (thư viện), 饭馆 (nhà hàng)."
+      }
+    ],
+    "examples": [
+      {
+        "hanzi": "图书馆里非常安静，很适合看书。",
+        "pinyin": "Túshūguǎn lǐ fēicháng ānjìng, hěn shìhé kànshū.",
+        "vi": "Trong thư viện vô cùng yên tĩnh, rất thích hợp để đọc sách."
+      }
+    ],
+    "isAiEnriched": true
+  },
+  "坚持": {
+    "word": "坚持",
+    "traditional": "堅持",
+    "pinyin": "jiānchí",
+    "hanViet": "KIÊN TRÌ",
+    "wordType": "Động từ",
+    "popularity": "Phổ biến",
+    "summaryVi": "Kiên trì, bền bỉ giữ vững thói quen, quan điểm hoặc mục tiêu.",
+    "senses": [
+      {
+        "pos": "Động từ",
+        "definitions": [
+          {
+            "meaningVi": "Kiên trì, bền bỉ thực hiện đều đặn không bỏ cuộc",
+            "exampleHanzi": "只要每天坚持练习，汉语一定会进步。",
+            "examplePinyin": "Zhǐyào měitiān jiānchí liànxí, Hànyǔ yídìng huì jìnbù.",
+            "exampleVi": "Chỉ cần kiên trì luyện tập mỗi ngày, tiếng Trung nhất định sẽ tiến bộ."
+          }
+        ]
+      }
+    ],
+    "synonyms": [
+      "持续",
+      "保持",
+      "坚定"
+    ],
+    "antonyms": [
+      "放弃",
+      "半途而废"
+    ],
+    "collocations": [
+      {
+        "hanzi": "坚持练习",
+        "pinyin": "jiānchí liànxí",
+        "meaningVi": "Kiên trì luyện tập"
+      },
+      {
+        "hanzi": "坚持下去",
+        "pinyin": "jiānchí xiàqù",
+        "meaningVi": "Kiên trì tiếp tục"
+      }
+    ],
+    "usageNote": "Rất hay đi với bổ ngữ xu hướng 下去: 坚持下去 (kiên trì đến cùng) hoặc đứng trước động từ: 坚持学习.",
+    "characters": [
+      {
+        "char": "坚",
+        "traditional": "堅",
+        "pinyin": "jiān",
+        "hanViet": "KIÊN",
+        "radical": "土",
+        "radicalMeaning": "Thổ (đất)",
+        "structure": "Trên – Dưới (⿱)",
+        "components": [
+          "刂 (cứng rắn)",
+          "又 (tay)",
+          "土 (đất)"
+        ],
+        "meaningVi": "Kiên cố, vững chắc, bền vững",
+        "mnemonic": "Nền đất (土) được nén chặt vững chãi → Kiên cố."
+      },
+      {
+        "char": "持",
+        "traditional": "持",
+        "pinyin": "chí",
+        "hanViet": "TRÌ",
+        "radical": "扌",
+        "radicalMeaning": "Tài gẩy (bàn tay)",
+        "structure": "Trái – Phải (⿰)",
+        "components": [
+          "扌 (tay)",
+          "寺 (chùa/nơi tôn nghiêm)"
+        ],
+        "meaningVi": "Giữ gìn, duy trì, nắm giữ",
+        "mnemonic": "Đôi tay (扌) gìn giữ đều đặn như giữ phép ở chùa (寺) → Duy trì, kiên trì."
+      }
+    ],
+    "examples": [
+      {
+        "hanzi": "我每天坚持听二十分钟汉语录音。",
+        "pinyin": "Wǒ měitiān jiānchí tīng èrshí fēnzhōng Hànyǔ lùyīn.",
+        "vi": "Mỗi ngày tôi kiên trì nghe 20 phút bài nghe tiếng Trung."
+      }
+    ],
+    "isAiEnriched": true
+  },
+  "喜欢": {
+    "word": "喜欢",
+    "traditional": "喜歡",
+    "pinyin": "xǐhuan",
+    "hanViet": "HỶ HOAN",
+    "wordType": "Động từ",
+    "popularity": "Rất phổ biến",
+    "summaryVi": "Thích, yêu thích (người, vật hoặc một hoạt động).",
+    "senses": [
+      {
+        "pos": "Động từ",
+        "definitions": [
+          {
+            "meaningVi": "Thích, ưa thích ai đó hoặc việc gì đó",
+            "exampleHanzi": "我很喜欢喝中国茶。",
+            "examplePinyin": "Wǒ hěn xǐhuan hē Zhōngguó chá.",
+            "exampleVi": "Tôi rất thích uống trà Trung Quốc."
+          }
+        ]
+      }
+    ],
+    "synonyms": [
+      "喜爱",
+      "爱好",
+      "爱"
+    ],
+    "antonyms": [
+      "讨厌",
+      "厌恶"
+    ],
+    "collocations": [
+      {
+        "hanzi": "非常喜欢",
+        "pinyin": "fēicháng xǐhuan",
+        "meaningVi": "Vô cùng thích"
+      },
+      {
+        "hanzi": "喜欢看书",
+        "pinyin": "xǐhuan kànshū",
+        "meaningVi": "Thích đọc sách"
+      }
+    ],
+    "usageNote": "喜欢 là động từ tâm lý nên có thể kết hợp với phó từ mức độ như 很喜欢, 非常喜欢, 最喜欢.",
+    "characters": [
+      {
+        "char": "喜",
+        "traditional": "喜",
+        "pinyin": "xǐ",
+        "hanViet": "HỶ",
+        "radical": "口",
+        "radicalMeaning": "Khẩu (miệng)",
+        "structure": "Trên – Dưới (⿱)",
+        "components": [
+          "士 (người sĩ)",
+          "口 (miệng cười)",
+          "壴 (tiếng trống vui)"
+        ],
+        "meaningVi": "Vui mừng, hỷ sự, thích",
+        "mnemonic": "Nghe tiếng trống lễ hội miệng nở nụ cười (口) → Niềm vui (Hỷ)."
+      },
+      {
+        "char": "欢",
+        "traditional": "歡",
+        "pinyin": "huān",
+        "hanViet": "HOAN",
+        "radical": "欠",
+        "radicalMeaning": "Khiếm (mở miệng thở/cười)",
+        "structure": "Trái – Phải (⿰)",
+        "components": [
+          "又 (lại nữa)",
+          "欠 (mở miệng)"
+        ],
+        "meaningVi": "Vui vẻ, hoan nghênh",
+        "mnemonic": "Miệng cười vui hết lần này đến lần khác (又 + 欠) → Hoan hỉ."
+      }
+    ],
+    "examples": [
+      {
+        "hanzi": "你最喜欢什么颜色？",
+        "pinyin": "Nǐ zuì xǐhuan shénme yánsè?",
+        "vi": "Bạn thích màu gì nhất?"
+      }
+    ],
+    "isAiEnriched": true
+  },
+  "你": {
+    "word": "你",
+    "traditional": "你",
+    "pinyin": "nǐ",
+    "hanViet": "NHĨ",
+    "wordType": "Đại từ",
+    "popularity": "Rất phổ biến",
+    "summaryVi": "Bạn, anh/chị (ngôi thứ hai số ít).",
+    "senses": [
+      {
+        "pos": "Đại từ",
+        "definitions": [
+          {
+            "meaningVi": "Bạn, ngươi (ngôi thứ hai số ít)",
+            "exampleHanzi": "你叫什么名字？",
+            "examplePinyin": "Nǐ jiào shénme míngzi?",
+            "exampleVi": "Bạn tên là gì?"
+          },
+          {
+            "meaningVi": "Dùng để xưng hô với một người trong hội thoại",
+            "exampleHanzi": "请你过来。",
+            "examplePinyin": "Qǐng nǐ guò lái.",
+            "exampleVi": "Xin bạn lại đây."
+          },
+          {
+            "meaningVi": "Chỉ chung 'bạn/người nghe' khi nhận xét, khuyên bảo",
+            "exampleHanzi": "你这样做有问题。",
+            "examplePinyin": "Nǐ zhèyàng zuò yǒu wèntí.",
+            "exampleVi": "Bạn làm như vậy có vấn đề."
+          }
+        ]
+      }
+    ],
+    "synonyms": [
+      "您",
+      "妳",
+      "尔",
+      "汝"
+    ],
+    "antonyms": [
+      "我",
+      "他",
+      "她"
+    ],
+    "collocations": [
+      {
+        "hanzi": "你好",
+        "pinyin": "nǐ hǎo",
+        "meaningVi": "Xin chào"
+      },
+      {
+        "hanzi": "你们",
+        "pinyin": "nǐmen",
+        "meaningVi": "Các bạn, các anh/chị"
+      },
+      {
+        "hanzi": "请问你",
+        "pinyin": "qǐng wèn nǐ",
+        "meaningVi": "Xin hỏi bạn"
+      },
+      {
+        "hanzi": "你来",
+        "pinyin": "nǐ lái",
+        "meaningVi": "Bạn đến"
+      }
+    ],
+    "usageNote": "Dùng ngôi thứ hai số ít; '您' trang trọng hơn; '你们' chỉ nhiều người; tránh dùng với người lớn tuổi nếu chưa quen.",
+    "characters": [
+      {
+        "char": "你",
+        "traditional": "你",
+        "pinyin": "nǐ",
+        "hanViet": "NHĨ",
+        "radical": "亻",
+        "radicalMeaning": "Nhân đứng (người)",
+        "structure": "Trái – Phải (⿰)",
+        "components": [
+          "亻 (người)",
+          "尔 (nhĩ — ngươi)"
+        ],
+        "meaningVi": "Bạn, ngươi",
+        "mnemonic": "亻 (người) + 尔 (nhĩ/ngươi) → chỉ người đang đối thoại."
+      }
+    ],
+    "examples": [
+      {
+        "hanzi": "你好，很高兴认识你！",
+        "pinyin": "Nǐ hǎo, hěn gāoxìng rènshi nǐ!",
+        "vi": "Xin chào, rất vui được làm quen với bạn!"
+      },
+      {
+        "hanzi": "你从哪里来？",
+        "pinyin": "Nǐ cóng nǎlǐ lái?",
+        "vi": "Bạn đến từ đâu?"
+      },
+      {
+        "hanzi": "我认识你。",
+        "pinyin": "Wǒ rènshi nǐ.",
+        "vi": "Tôi biết bạn."
+      }
+    ],
+    "isAiEnriched": true
+  },
+  "vi:qua na": {
+    "word": "番荔枝",
+    "traditional": "番荔枝",
+    "pinyin": "fān lì zhī",
+    "hanViet": "PHIÊN LỆ CHI",
+    "wordType": "Danh từ",
+    "popularity": "Phổ biến",
+    "summaryVi": "Quả na (còn gọi là quả bình bát)",
+    "senses": [
+      {
+        "pos": "Danh từ",
+        "definitions": [
+          {
+            "meaningVi": "Quả na, trái cây có vỏ sần sùi, thịt trắng ngọt",
+            "exampleHanzi": "我喜欢吃番荔枝。",
+            "examplePinyin": "Wǒ xǐhuan chī fānlìzhī.",
+            "exampleVi": "Tôi thích ăn quả na."
+          }
+        ]
+      }
+    ],
+    "synonyms": [
+      "佛头果"
+    ],
+    "antonyms": [],
+    "collocations": [
+      {
+        "hanzi": "番荔枝科",
+        "pinyin": "fān lì zhī kē",
+        "meaningVi": "Họ Na"
+      },
+      {
+        "hanzi": "新鲜番荔枝",
+        "pinyin": "xīnxiān fānlìzhī",
+        "meaningVi": "Na tươi"
+      }
+    ],
+    "usageNote": "Tên khoa học và thông dụng trong tiếng Trung cho quả na. Thường dùng trong ngữ cảnh ẩm thực hoặc thực vật học.",
+    "characters": [
+      {
+        "char": "番",
+        "traditional": "番",
+        "pinyin": "fān",
+        "hanViet": "PHIÊN",
+        "radical": "田",
+        "radicalMeaning": "Điền (ruộng)",
+        "structure": "Trên–Dưới (⿱)",
+        "components": [
+          "釆 (biện)",
+          "田 (điền)"
+        ],
+        "meaningVi": "Nước ngoài, phiên hiệu, số lần",
+        "mnemonic": "Gốc 'Biện' trên gốc 'Điền', gợi ý đất đai của người ngoại quốc."
+      },
+      {
+        "char": "荔",
+        "traditional": "荔",
+        "pinyin": "lì",
+        "hanViet": "LỆ",
+        "radical": "艹",
+        "radicalMeaning": "Thảo (cỏ)",
+        "structure": "Trên–Dưới (⿱)",
+        "components": [
+          "艹 (thảo)",
+          "劦 (hiệp)"
+        ],
+        "meaningVi": "Cây vải, trái lê",
+        "mnemonic": "Cỏ (艹) che phủ ba sức mạnh (劦), gợi hình ảnh chùm quả nặng trĩu."
+      },
+      {
+        "char": "枝",
+        "traditional": "枝",
+        "pinyin": "zhī",
+        "hanViet": "CHI",
+        "radical": "木",
+        "radicalMeaning": "Mộc (gỗ)",
+        "structure": "Trái–Phải (⿰)",
+        "components": [
+          "木 (mộc)",
+          "支 (chi)"
+        ],
+        "meaningVi": "Cành, nhánh, chi tiết",
+        "mnemonic": "Gỗ (木) được nâng đỡ bởi sự phân nhánh (支)."
+      }
+    ],
+    "examples": [
+      {
+        "hanzi": "这种番荔枝非常甜。",
+        "pinyin": "Zhè zhǒng fānlìzhī fēicháng tián.",
+        "vi": "Loại na này rất ngọt."
+      },
+      {
+        "hanzi": "番荔枝是热带水果。",
+        "pinyin": "Fānlìzhī shì rèdài shuǐguǒ.",
+        "vi": "Quả na là loại trái cây nhiệt đới."
+      }
+    ],
+    "isAiEnriched": true
+  },
+  "番荔枝": {
+    "word": "番荔枝",
+    "traditional": "番荔枝",
+    "pinyin": "fān lì zhī",
+    "hanViet": "PHIÊN LỆ CHI",
+    "wordType": "Danh từ",
+    "popularity": "Phổ biến",
+    "summaryVi": "Quả na (còn gọi là quả bình bát)",
+    "senses": [
+      {
+        "pos": "Danh từ",
+        "definitions": [
+          {
+            "meaningVi": "Quả na, trái cây có vỏ sần sùi, thịt trắng ngọt",
+            "exampleHanzi": "我喜欢吃番荔枝。",
+            "examplePinyin": "Wǒ xǐhuan chī fānlìzhī.",
+            "exampleVi": "Tôi thích ăn quả na."
+          }
+        ]
+      }
+    ],
+    "synonyms": [
+      "佛头果"
+    ],
+    "antonyms": [],
+    "collocations": [
+      {
+        "hanzi": "番荔枝科",
+        "pinyin": "fān lì zhī kē",
+        "meaningVi": "Họ Na"
+      },
+      {
+        "hanzi": "新鲜番荔枝",
+        "pinyin": "xīnxiān fānlìzhī",
+        "meaningVi": "Na tươi"
+      }
+    ],
+    "usageNote": "Tên khoa học và thông dụng trong tiếng Trung cho quả na. Thường dùng trong ngữ cảnh ẩm thực hoặc thực vật học.",
+    "characters": [
+      {
+        "char": "番",
+        "traditional": "番",
+        "pinyin": "fān",
+        "hanViet": "PHIÊN",
+        "radical": "田",
+        "radicalMeaning": "Điền (ruộng)",
+        "structure": "Trên–Dưới (⿱)",
+        "components": [
+          "釆 (biện)",
+          "田 (điền)"
+        ],
+        "meaningVi": "Nước ngoài, phiên hiệu, số lần",
+        "mnemonic": "Gốc 'Biện' trên gốc 'Điền', gợi ý đất đai của người ngoại quốc."
+      },
+      {
+        "char": "荔",
+        "traditional": "荔",
+        "pinyin": "lì",
+        "hanViet": "LỆ",
+        "radical": "艹",
+        "radicalMeaning": "Thảo (cỏ)",
+        "structure": "Trên–Dưới (⿱)",
+        "components": [
+          "艹 (thảo)",
+          "劦 (hiệp)"
+        ],
+        "meaningVi": "Cây vải, trái lê",
+        "mnemonic": "Cỏ (艹) che phủ ba sức mạnh (劦), gợi hình ảnh chùm quả nặng trĩu."
+      },
+      {
+        "char": "枝",
+        "traditional": "枝",
+        "pinyin": "zhī",
+        "hanViet": "CHI",
+        "radical": "木",
+        "radicalMeaning": "Mộc (gỗ)",
+        "structure": "Trái–Phải (⿰)",
+        "components": [
+          "木 (mộc)",
+          "支 (chi)"
+        ],
+        "meaningVi": "Cành, nhánh, chi tiết",
+        "mnemonic": "Gỗ (木) được nâng đỡ bởi sự phân nhánh (支)."
+      }
+    ],
+    "examples": [
+      {
+        "hanzi": "这种番荔枝非常甜。",
+        "pinyin": "Zhè zhǒng fānlìzhī fēicháng tián.",
+        "vi": "Loại na này rất ngọt."
+      },
+      {
+        "hanzi": "番荔枝是热带水果。",
+        "pinyin": "Fānlìzhī shì rèdài shuǐguǒ.",
+        "vi": "Quả na là loại trái cây nhiệt đới."
+      }
+    ],
+    "isAiEnriched": true
+  },
+  "番石榴": {
+    "word": "番石榴",
+    "traditional": "番石榴",
+    "pinyin": "fān shí liu",
+    "hanViet": "PHAN THẠCH LƯU",
+    "wordType": "Danh từ",
+    "popularity": "Phổ biến",
+    "summaryVi": "Quả ổi (thường chỉ giống ổi có thịt trắng hoặc hồng)",
+    "senses": [
+      {
+        "pos": "Danh từ",
+        "definitions": [
+          {
+            "meaningVi": "Quả ổi, cây ổi",
+            "exampleHanzi": "我喜欢吃番石榴。",
+            "examplePinyin": "Wǒ xǐhuan chī fānshíliu.",
+            "exampleVi": "Tôi thích ăn quả ổi."
+          }
+        ]
+      }
+    ],
+    "synonyms": [
+      "芭乐"
+    ],
+    "antonyms": [],
+    "collocations": [
+      {
+        "hanzi": "红心番石榴",
+        "pinyin": "hóng xīn fān shí liu",
+        "meaningVi": "Ổi ruột đỏ"
+      },
+      {
+        "hanzi": "番石榴汁",
+        "pinyin": "fān shí liu zhī",
+        "meaningVi": "Nước ép ổi"
+      }
+    ],
+    "usageNote": "Từ dùng phổ biến ở Đài Loan và một số vùng phía Nam Trung Quốc; miền Bắc thường gọi là 'bà lè' (芭乐).",
+    "characters": [
+      {
+        "char": "番",
+        "traditional": "番",
+        "pinyin": "fān",
+        "hanViet": "PHAN",
+        "radical": "田",
+        "radicalMeaning": "Điền (ruộng)",
+        "structure": "Trên–Dưới (⿱)",
+        "components": [
+          "釆 (biện)",
+          "田 (điền)"
+        ],
+        "meaningVi": "Ngoại lai, phiên dịch, lần lượt",
+        "mnemonic": "Ruộng (田) dưới dấu vết (釆), gợi ý đất đai ngoại lai hoặc đo đếm."
+      },
+      {
+        "char": "石",
+        "traditional": "石",
+        "pinyin": "shí",
+        "hanViet": "THẠCH",
+        "radical": "石",
+        "radicalMeaning": "Thạch (đá)",
+        "structure": "Đơn tự",
+        "components": [
+          "一",
+          "口",
+          "丿"
+        ],
+        "meaningVi": "Đá",
+        "mnemonic": "Một khối đá nằm trên mặt đất."
+      },
+      {
+        "char": "榴",
+        "traditional": "l",
+        "pinyin": "liú",
+        "hanViet": "LƯU",
+        "radical": "木",
+        "radicalMeaning": "Mộc (cây)",
+        "structure": "Trái–Phải (⿰)",
+        "components": [
+          "木 (mộc)",
+          "留 (lưu)"
+        ],
+        "meaningVi": "Cây lựu, trái lựu",
+        "mnemonic": "Cây (木) giữ lại (留) hạt bên trong, như trái lựu."
+      }
+    ],
+    "examples": [
+      {
+        "hanzi": "番石榴富含维生素C。",
+        "pinyin": "Fānshíliu hán yǒu fēngfù de wéishēngsù C.",
+        "vi": "Quả ổi chứa nhiều vitamin C."
+      },
+      {
+        "hanzi": "这家的番石榴很甜。",
+        "pinyin": "Zhè jiā de fānshíliu hěn tián.",
+        "vi": "Ổi của nhà này rất ngọt."
+      }
+    ],
+    "isAiEnriched": true
+  }
+}
