@@ -227,7 +227,8 @@ export const aiController = {
   async voiceTurn(req: AuthRequest, res: Response) {
     const schema = z.object({
       sessionId: z.string().min(1).max(64).optional(),
-      transcript: z.string().trim().min(1, 'Chưa nhận được nội dung bạn nói.').max(1000, 'Nội dung nói quá dài.')
+      transcript: z.string().trim().min(1, 'Chưa nhận được nội dung bạn nói.').max(1000, 'Nội dung nói quá dài.'),
+      speechLang: z.enum(['vi-VN', 'zh-CN']).optional()
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
@@ -236,7 +237,7 @@ export const aiController = {
     }
 
     const userId = req.user!.userId;
-    const { transcript, sessionId } = parsed.data;
+    const { transcript, sessionId, speechLang } = parsed.data;
 
     let session = sessionId ? await aiRepository.findSession(sessionId, userId) : null;
     if (!session) {
@@ -264,7 +265,8 @@ export const aiController = {
       history: recentHistory,
       transcript,
       userLevel: user?.currentLevel || 'HSK 2',
-      memoryContext
+      memoryContext,
+      speechLang
     });
 
     let savedUserMessage: any = null;
@@ -286,7 +288,7 @@ export const aiController = {
       }
 
       const assistantBody = [
-        turn.replyVi,
+        turn.replyVi || turn.speakText,
         ...turn.errors.map(
           (e) => `💡 Sửa nhẹ (${e.topic}): ${e.spoken} → ${e.correction}${e.explainVi ? ` — ${e.explainVi}` : ''}`
         )
@@ -297,22 +299,24 @@ export const aiController = {
       const [aMsg] = await aiRepository.addMessage(
         session.id,
         'assistant',
-        assistantBody || turn.replyHanzi,
-        turn.replyHanzi,
-        turn.replyPinyin
+        assistantBody || turn.replyHanzi || turn.speakText,
+        turn.replyHanzi || undefined,
+        turn.replyPinyin || undefined
       );
       savedAssistantMessage = aMsg;
     }
 
-    // Real-time Learner Profile + Adaptive Roadmap update when errors occur during speaking!
+    // Real-time Learner Profile + Adaptive Roadmap update when practicing Chinese or errors occur
     let roadmapAdjusted: RoadmapAdjustmentInfo | null = null;
     try {
-      await learnerProfileService.ingestVoiceTurn(userId, {
-        transcript,
-        turnScore: turn.turnScore,
-        errors: turn.errors,
-        strengthNote: turn.strengthNote
-      });
+      if (turn.isChinesePractice || turn.errors.length > 0) {
+        await learnerProfileService.ingestVoiceTurn(userId, {
+          transcript,
+          turnScore: turn.turnScore,
+          errors: turn.errors,
+          strengthNote: turn.strengthNote
+        });
+      }
 
       if (turn.errors.length > 0) {
         const primary = turn.errors[0];
@@ -344,7 +348,7 @@ export const aiController = {
         userId,
         turn.errors.length > 0 ? `Thoại AI · Sửa: ${turn.errors[0].topic}` : 'Giao tiếp thoại với Gia sư AI',
         'AI Gia sư',
-        `${turn.turnScore.toFixed(1)}/10`,
+        turn.isChinesePractice ? `${turn.turnScore.toFixed(1)}/10` : 'Song ngữ',
         3
       )
       .catch(() => undefined);

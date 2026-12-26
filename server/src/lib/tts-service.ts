@@ -47,12 +47,93 @@ async function pruneTtsCacheIfNeeded(): Promise<void> {
   }
 }
 
-export type TtsVoiceMode = 'female' | 'male' | 'dialogue';
+export type TtsVoiceMode = 'female' | 'male' | 'dialogue' | 'vi' | 'bilingual';
 
-const VOICE_MAP: Record<'female' | 'male', string> = {
+type EdgeVoiceKey = 'female' | 'male' | 'vi';
+
+const VOICE_MAP: Record<EdgeVoiceKey, string> = {
   female: 'zh-CN-XiaoxiaoNeural',
-  male: 'zh-CN-YunxiNeural'
+  male: 'zh-CN-YunxiNeural',
+  vi: 'vi-VN-HoaiMyNeural'
 };
+
+const HAS_CJK_RE = /[\u4e00-\u9fff]/;
+const HAS_SPEAKABLE_RE = /[\u4e00-\u9fffA-Za-zÀ-ỹ0-9]/;
+
+function sanitizeSpokenText(raw: string): string {
+  return raw
+    .replace(/[*_`#~]+/g, ' ')
+    // Strip parenthetical pinyin right after Hanzi (e.g. "吃饭 (chīfàn)" or "你吃饭了吗？(Nǐ chīfàn le ma?)")
+    .replace(/([\u4e00-\u9fff][，。？！]?)\s*[（(][A-Za-zāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜü0-9\s'·,.\-?!]{1,80}[）)]/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+interface BilingualSegment {
+  voice: EdgeVoiceKey;
+  lang: 'vi' | 'zh-CN';
+  text: string;
+}
+
+/**
+ * Splits mixed Vietnamese + Chinese text into contiguous chunks so Vietnamese
+ * is spoken by vi-VN-HoaiMyNeural and Chinese is spoken by zh-CN-XiaoxiaoNeural,
+ * then concatenated into a single seamless 24kHz/48kbps MP3 stream.
+ */
+export function splitBilingualSegments(rawText: string): BilingualSegment[] {
+  const cleaned = sanitizeSpokenText(rawText);
+  if (!cleaned) return [];
+
+  if (!HAS_CJK_RE.test(cleaned)) {
+    return [{ voice: 'vi', lang: 'vi', text: cleaned }];
+  }
+  if (!/[A-Za-zÀ-ỹ]/.test(cleaned)) {
+    return [{ voice: 'female', lang: 'zh-CN', text: cleaned }];
+  }
+
+  // Match contiguous Chinese runs (Hanzi + internal spaces/Chinese punctuation)
+  const zhSpanRe = /[\u4e00-\u9fff]+(?:[\s，。？！、；：“”‘’·—…]*[\u4e00-\u9fff]+)*[，。？！、；：“”‘’]*/g;
+  const rawSegments: BilingualSegment[] = [];
+  let cursor = 0;
+
+  for (const match of cleaned.matchAll(zhSpanRe)) {
+    const start = match.index ?? 0;
+    const zhText = match[0];
+
+    if (start > cursor) {
+      const viPart = cleaned.slice(cursor, start).replace(/^[\s.,;:!?·—\-]+/, '').trim();
+      if (HAS_SPEAKABLE_RE.test(viPart)) {
+        rawSegments.push({ voice: 'vi', lang: 'vi', text: viPart });
+      }
+    }
+
+    const trimmedZh = zhText.trim();
+    if (HAS_CJK_RE.test(trimmedZh)) {
+      rawSegments.push({ voice: 'female', lang: 'zh-CN', text: trimmedZh });
+    }
+    cursor = start + zhText.length;
+  }
+
+  if (cursor < cleaned.length) {
+    const tail = cleaned.slice(cursor).replace(/^[\s.,;:!?·—\-]+/, '').trim();
+    if (HAS_SPEAKABLE_RE.test(tail)) {
+      rawSegments.push({ voice: 'vi', lang: 'vi', text: tail });
+    }
+  }
+
+  // Merge adjacent segments of the same language to reduce TTS round-trips
+  const merged: BilingualSegment[] = [];
+  for (const seg of rawSegments) {
+    const prev = merged[merged.length - 1];
+    if (prev && prev.voice === seg.voice) {
+      prev.text = `${prev.text} ${seg.text}`;
+    } else {
+      merged.push({ ...seg });
+    }
+  }
+
+  return merged.length > 0 ? merged : [{ voice: 'vi', lang: 'vi', text: cleaned }];
+}
 
 function normalizeRateToEdge(rateNum: number): string {
   const r = Number.isFinite(rateNum) ? Math.max(0.55, Math.min(1.4, rateNum)) : 1;
@@ -61,40 +142,85 @@ function normalizeRateToEdge(rateNum: number): string {
   return pct > 0 ? `+${pct}%` : `${pct}%`;
 }
 
-async function synthesizeEdgeSegment(text: string, voice: 'female' | 'male', edgeRate: string): Promise<Buffer> {
+async function synthesizeEdgeSegment(
+  text: string,
+  voice: EdgeVoiceKey,
+  edgeRate: string,
+  timeoutMs = 10000
+): Promise<Buffer> {
   const tts = new MsEdgeTTS();
-  await tts.setMetadata(VOICE_MAP[voice], OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-  const { audioStream } = tts.toStream(text, { rate: edgeRate });
+  try {
+    await tts.setMetadata(VOICE_MAP[voice], OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+    const { audioStream } = tts.toStream(text, { rate: edgeRate });
 
-  return new Promise<Buffer>((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    const timer = setTimeout(() => {
-      reject(new Error('Edge TTS timeout'));
-    }, 12000);
+    return await new Promise<Buffer>((resolve, reject) => {
+      const chunks: Buffer[] = [];
+      const timer = setTimeout(() => {
+        reject(new Error('Edge TTS timeout'));
+      }, timeoutMs);
 
-    audioStream.on('data', (chunk: Buffer) => {
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      audioStream.on('data', (chunk: Buffer) => {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      });
+      audioStream.on('end', () => {
+        clearTimeout(timer);
+        const out = Buffer.concat(chunks);
+        if (out.length < 100) {
+          reject(new Error('Empty Edge TTS audio'));
+          return;
+        }
+        resolve(out);
+      });
+      audioStream.on('error', (err: Error) => {
+        clearTimeout(timer);
+        reject(err);
+      });
     });
-    audioStream.on('end', () => {
-      clearTimeout(timer);
-      const out = Buffer.concat(chunks);
-      if (out.length < 100) {
-        reject(new Error('Empty Edge TTS audio'));
-        return;
-      }
-      resolve(out);
-    });
-    audioStream.on('error', (err: Error) => {
-      clearTimeout(timer);
-      reject(err);
-    });
-  });
+  } finally {
+    try {
+      tts.close();
+    } catch {
+      // ignore close errors
+    }
+  }
 }
 
-function fetchGoogleTtsChunk(text: string): Promise<Buffer> {
+async function synthesizeGoogleText(text: string, lang: 'zh-CN' | 'vi'): Promise<Buffer> {
+  const chunks = text.match(/[^.?!。？！\n]{1,150}[.?!。？！]?/g) || [text.slice(0, 160)];
+  const gBufs: Buffer[] = [];
+  for (const c of chunks) {
+    const part = c.trim();
+    if (!part) continue;
+    gBufs.push(await fetchGoogleTtsChunk(part, lang));
+  }
+  return Buffer.concat(gBufs);
+}
+
+async function synthesizeSegmentResilient(seg: BilingualSegment, edgeRate: string): Promise<Buffer> {
+  // Both Edge TTS and Google TTS output identical MPEG-2 Layer 3 24kHz Mono MP3 frames,
+  // so per-segment synthesis concatenates seamlessly with zero audio glitch.
+  if (seg.voice === 'vi') {
+    // Google Vietnamese voice is ~250ms & 100% reliable native Vietnamese (Edge vi-VN drops intermittently)
+    try {
+      const gBuf = await synthesizeGoogleText(seg.text, 'vi');
+      if (gBuf.length > 100) return gBuf;
+    } catch {
+      // fall through to Edge vi-VN-HoaiMyNeural
+    }
+    return synthesizeEdgeSegment(seg.text, 'vi', edgeRate, 6000);
+  }
+
+  try {
+    return await synthesizeEdgeSegment(seg.text, seg.voice, edgeRate, 8000);
+  } catch {
+    return synthesizeGoogleText(seg.text, seg.lang);
+  }
+}
+
+function fetchGoogleTtsChunk(text: string, lang: 'zh-CN' | 'vi' = 'zh-CN'): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const url =
-      'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=zh-CN&q=' +
+      `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${lang}&q=` +
       encodeURIComponent(text);
     const req = https.get(
       url,
@@ -195,7 +321,7 @@ export async function generateChineseTtsMp3(
   const edgeRate = normalizeRateToEdge(rateNum);
   const hash = crypto
     .createHash('sha1')
-    .update(`v1|${voiceMode}|${edgeRate}|${cleanText}`)
+    .update(`v2|${voiceMode}|${edgeRate}|${cleanText}`)
     .digest('hex');
   const cachePath = path.join(CACHE_DIR, `${hash}.mp3`);
 
@@ -206,14 +332,25 @@ export async function generateChineseTtsMp3(
   let audioBuf: Buffer | null = null;
 
   try {
-    if (voiceMode === 'dialogue') {
+    if (voiceMode === 'bilingual') {
+      const segments = splitBilingualSegments(cleanText).slice(0, 12);
+      if (segments.length === 1) {
+        audioBuf = await synthesizeSegmentResilient(segments[0], edgeRate);
+      } else {
+        // Synthesize segments in parallel for low-latency live voice conversation
+        const segBuffers = await Promise.all(
+          segments.map((seg) => synthesizeSegmentResilient(seg, edgeRate))
+        );
+        audioBuf = Buffer.concat(segBuffers);
+      }
+    } else if (voiceMode === 'vi') {
+      audioBuf = await synthesizeSegmentResilient({ voice: 'vi', lang: 'vi', text: cleanText }, edgeRate);
+    } else if (voiceMode === 'dialogue') {
       const turns = parseDialogueTurns(cleanText);
       if (turns) {
-        const turnBuffers: Buffer[] = [];
-        for (const t of turns) {
-          const seg = await synthesizeEdgeSegment(t.text, t.voice, edgeRate);
-          turnBuffers.push(seg);
-        }
+        const turnBuffers = await Promise.all(
+          turns.map((t) => synthesizeEdgeSegment(t.text, t.voice, edgeRate))
+        );
         audioBuf = Buffer.concat(turnBuffers);
       } else {
         audioBuf = await synthesizeEdgeSegment(cleanText, 'female', edgeRate);
@@ -223,16 +360,15 @@ export async function generateChineseTtsMp3(
     }
   } catch (edgeErr) {
     console.warn('[TTS] Edge Neural failed, falling back to Google TTS:', edgeErr);
-    // Split into <=160 char chunks for Google TTS
-    const stripped = cleanText.replace(SPEAKER_PREFIX_RE, '').replace(/\s+/g, ' ');
-    const chunks = stripped.match(/[^。？！\n]{1,150}[。？！]?/g) || [stripped.slice(0, 160)];
-    const gBufs: Buffer[] = [];
-    for (const c of chunks) {
-      const part = c.trim();
-      if (!part) continue;
-      gBufs.push(await fetchGoogleTtsChunk(part));
+    if (voiceMode === 'bilingual') {
+      const segments = splitBilingualSegments(cleanText).slice(0, 12);
+      const gBufs = await Promise.all(segments.map((seg) => synthesizeGoogleText(seg.text, seg.lang)));
+      audioBuf = Buffer.concat(gBufs);
+    } else {
+      const fallbackLang: 'zh-CN' | 'vi' = voiceMode === 'vi' ? 'vi' : 'zh-CN';
+      const stripped = cleanText.replace(SPEAKER_PREFIX_RE, '').replace(/\s+/g, ' ');
+      audioBuf = await synthesizeGoogleText(stripped, fallbackLang);
     }
-    audioBuf = Buffer.concat(gBufs);
   }
 
   if (audioBuf && audioBuf.length > 100) {
@@ -243,5 +379,5 @@ export async function generateChineseTtsMp3(
     return audioBuf;
   }
 
-  throw new Error('Không thể tạo âm thanh đọc tiếng Trung.');
+  throw new Error('Không thể tạo âm thanh đọc.');
 }

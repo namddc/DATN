@@ -1082,10 +1082,19 @@ export interface VoiceTutorTurnResult {
   replyPinyin: string;
   replyVi: string;
   speakText: string;
+  isChinesePractice: boolean;
   turnScore: number;
   strengthNote: string;
   errors: VoiceDetectedError[];
   isFallback: boolean;
+}
+
+function cleanVoiceSpeakText(raw: string): string {
+  return raw
+    .replace(/[*_`#~]+/g, ' ')
+    .replace(/([\u4e00-\u9fff][，。？！]?)\s*[（(][A-Za-zāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜü0-9\s'·,.\-?!]{1,80}[）)]/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export async function generateVoiceTutorTurn(params: {
@@ -1093,10 +1102,12 @@ export async function generateVoiceTutorTurn(params: {
   transcript: string;
   userLevel: string;
   memoryContext?: string;
+  speechLang?: 'vi-VN' | 'zh-CN';
 }): Promise<VoiceTutorTurnResult> {
   const client = getOpenAIClient();
   const safeTranscript = clampText(params.transcript, AI_LIMITS.maxChatInputChars);
-  const detErrors = detectDeterministicChineseErrors(safeTranscript);
+  const hasChineseInInput = /[\u4e00-\u9fff]/.test(safeTranscript);
+  const detErrors = hasChineseInInput ? detectDeterministicChineseErrors(safeTranscript) : [];
 
   if (client) {
     try {
@@ -1113,7 +1124,11 @@ export async function generateVoiceTutorTurn(params: {
         messages: [
           {
             role: 'system',
-            content: VOICE_TUTOR_CONFIG.buildSystemPrompt(params.userLevel, params.memoryContext)
+            content: VOICE_TUTOR_CONFIG.buildSystemPrompt(
+              params.userLevel,
+              params.memoryContext,
+              params.speechLang
+            )
           },
           ...trimmedHistory
         ]
@@ -1122,8 +1137,8 @@ export async function generateVoiceTutorTurn(params: {
       const raw = resp.choices[0]?.message?.content || '';
       const parsed = safeJsonParse<Partial<VoiceTutorTurnResult>>(raw);
 
-      if (parsed && (parsed.replyHanzi || parsed.replyVi)) {
-        const aiErrors: VoiceDetectedError[] = Array.isArray(parsed.errors)
+      if (parsed && (parsed.speakText || parsed.replyHanzi || parsed.replyVi)) {
+        const aiErrors: VoiceDetectedError[] = hasChineseInInput && Array.isArray(parsed.errors)
           ? parsed.errors
               .filter((e) => e && typeof e.topic === 'string' && typeof e.correction === 'string')
               .slice(0, 2)
@@ -1146,7 +1161,7 @@ export async function generateVoiceTutorTurn(params: {
               })
           : [];
 
-        // Merge deterministic safety-net errors without duplicates
+        // Merge deterministic safety-net errors without duplicates (only when learner actually spoke Chinese)
         const mergedErrors: VoiceDetectedError[] = [...aiErrors];
         for (const d of detErrors) {
           if (mergedErrors.length >= 2) break;
@@ -1163,9 +1178,23 @@ export async function generateVoiceTutorTurn(params: {
           }
         }
 
-        const replyHanzi = clampText(String(parsed.replyHanzi || '好的，我们继续聊吧！'), 180);
+        const isChinesePractice =
+          typeof parsed.isChinesePractice === 'boolean'
+            ? parsed.isChinesePractice && (hasChineseInInput || params.speechLang === 'zh-CN')
+            : hasChineseInInput;
+
+        const replyHanzi = clampText(String(parsed.replyHanzi || ''), 180);
         const replyPinyin = clampText(String(parsed.replyPinyin || ''), 240);
-        const replyVi = clampText(String(parsed.replyVi || ''), 220);
+        const replyVi = clampText(String(parsed.replyVi || ''), 260);
+
+        const rawSpeak =
+          typeof parsed.speakText === 'string' && parsed.speakText.trim()
+            ? parsed.speakText
+            : isChinesePractice
+            ? replyHanzi || replyVi
+            : replyVi || replyHanzi;
+        const speakText = clampText(cleanVoiceSpeakText(rawSpeak) || replyVi || replyHanzi || 'Mình nghe rồi, bạn nói tiếp nhé!', 320);
+
         const baseScore =
           typeof parsed.turnScore === 'number' && Number.isFinite(parsed.turnScore)
             ? parsed.turnScore
@@ -1178,9 +1207,13 @@ export async function generateVoiceTutorTurn(params: {
           replyHanzi,
           replyPinyin,
           replyVi,
-          speakText: replyHanzi,
+          speakText,
+          isChinesePractice,
           turnScore,
-          strengthNote: mergedErrors.length === 0 ? clampText(String(parsed.strengthNote || ''), 90) : '',
+          strengthNote:
+            isChinesePractice && mergedErrors.length === 0
+              ? clampText(String(parsed.strengthNote || ''), 90)
+              : '',
           errors: mergedErrors,
           isFallback: false
         };
@@ -1202,10 +1235,11 @@ export async function generateVoiceTutorTurn(params: {
   }));
 
   return {
-    replyHanzi: '我听到了！你再说一遍，或者换个话题聊聊吧？',
-    replyPinyin: 'Wǒ tīngdào le! Nǐ zài shuō yíbiàn, huòzhě huàn gè huàtí liáoliao ba?',
-    replyVi: 'Kết nối AI tạm gián đoạn nhẹ — bạn nói lại câu vừa rồi nhé!',
-    speakText: '我听到了！你再说一遍吧。',
+    replyHanzi: hasChineseInInput ? '我听到了，你再说一遍吧？' : '',
+    replyPinyin: hasChineseInInput ? 'Wǒ tīngdào le, nǐ zài shuō yíbiàn ba?' : '',
+    replyVi: 'Kết nối AI đang hơi chập chờn — bạn nói lại câu vừa rồi giúp mình nhé!',
+    speakText: 'Kết nối hơi chập chờn một chút, bạn nói lại giúp mình nhé!',
+    isChinesePractice: hasChineseInInput,
     turnScore: fallbackErrors.length > 0 ? 6.0 : 7.5,
     strengthNote: '',
     errors: fallbackErrors,

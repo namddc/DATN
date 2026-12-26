@@ -18,6 +18,7 @@ import {
 import { apiFetch } from '../lib/api';
 import {
   ChineseRecognitionHandle,
+  ChineseVoiceMode,
   isSpeechRecognitionSupported,
   speakChinese,
   startChineseRecognition,
@@ -40,6 +41,7 @@ export interface VoiceTurnResponse {
   replyPinyin: string;
   replyVi: string;
   speakText: string;
+  isChinesePractice?: boolean;
   turnScore: number;
   strengthNote: string;
   errors: VoiceDetectedError[];
@@ -52,6 +54,7 @@ export interface VoiceTurnResponse {
 }
 
 type VoicePhase = 'idle' | 'listening' | 'thinking' | 'speaking';
+type SpeechInputLang = 'vi-VN' | 'zh-CN';
 
 function formatCallTime(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -75,6 +78,7 @@ export function AiVoiceCallModal({
   notify: (msg: string, tone?: 'info' | 'success' | 'ai' | 'warn') => void;
 }) {
   const [phase, setPhase] = useState<VoicePhase>('idle');
+  const [speechLang, setSpeechLang] = useState<SpeechInputLang>('vi-VN');
   const [callSeconds, setCallSeconds] = useState(0);
   const [speechRate, setSpeechRate] = useState<0.8 | 1>(1);
   const [showSubtitles, setShowSubtitles] = useState(true);
@@ -85,6 +89,8 @@ export function AiVoiceCallModal({
     hanzi: string;
     pinyin: string;
     vi: string;
+    speakText: string;
+    isChinesePractice?: boolean;
     score?: number;
     strengthNote?: string;
   } | null>(null);
@@ -100,6 +106,7 @@ export function AiVoiceCallModal({
   const openRef = useRef(open);
   const autoHandsFreeRef = useRef(autoHandsFree);
   const speechRateRef = useRef(speechRate);
+  const speechLangRef = useRef<SpeechInputLang>(speechLang);
   const resumeTimerRef = useRef<number | null>(null);
   const submittingRef = useRef(false);
 
@@ -107,6 +114,7 @@ export function AiVoiceCallModal({
   openRef.current = open;
   autoHandsFreeRef.current = autoHandsFree;
   speechRateRef.current = speechRate;
+  speechLangRef.current = speechLang;
 
   const clearTimers = () => {
     if (resumeTimerRef.current) {
@@ -127,7 +135,7 @@ export function AiVoiceCallModal({
     submittingRef.current = false;
   };
 
-  const startListeningTurn = () => {
+  const startListeningTurn = (overrideLang?: SpeechInputLang) => {
     if (!openRef.current || submittingRef.current) return;
     clearTimers();
     stopChineseAudio();
@@ -136,18 +144,21 @@ export function AiVoiceCallModal({
     if (!isSpeechRecognitionSupported()) {
       setPhase('idle');
       setKeyboardOpen(true);
-      notify('Trình duyệt này chưa hỗ trợ Micro trực tiếp — bạn có thể gõ câu tiếng Trung ở ô bên dưới.', 'warn');
+      notify('Trình duyệt này chưa hỗ trợ Micro trực tiếp — bạn có thể nhập nhanh ở ô bên dưới.', 'warn');
       return;
     }
 
+    const activeLang = overrideLang || speechLangRef.current;
     setLiveTranscript('');
     setPhase('listening');
     let committed = false;
+    let latestInterim = '';
 
     recRef.current = startChineseRecognition({
-      lang: 'zh-CN',
+      lang: activeLang,
       continuous: false,
       onInterim: (txt) => {
+        latestInterim = txt;
         setLiveTranscript(txt);
       },
       onFinal: (txt) => {
@@ -156,18 +167,25 @@ export function AiVoiceCallModal({
         committed = true;
         stopMic();
         setLiveTranscript(clean);
-        void submitSpokenTurn(clean);
+        void submitSpokenTurn(clean, activeLang);
       },
       onError: (msg) => {
         recRef.current = null;
         if (committed || !openRef.current) return;
         setPhase('idle');
-        if (!msg.includes('Chưa nghe thấy')) {
+        if (!msg.includes('Chưa nghe thấy') && !msg.includes('aborted')) {
           notify(msg, 'warn');
         }
       },
       onEnd: () => {
         recRef.current = null;
+        if (!committed && latestInterim.trim() && openRef.current && !submittingRef.current) {
+          committed = true;
+          const fallbackFinal = latestInterim.trim();
+          setLiveTranscript(fallbackFinal);
+          void submitSpokenTurn(fallbackFinal, activeLang);
+          return;
+        }
         if (!committed && phaseRef.current === 'listening') {
           setPhase('idle');
         }
@@ -175,12 +193,27 @@ export function AiVoiceCallModal({
     });
   };
 
-  const playTutorVoice = (hanziText: string, listenAfter: boolean) => {
+  const playTutorVoice = (
+    spokenText: string,
+    listenAfter: boolean,
+    voiceMode: ChineseVoiceMode = 'bilingual'
+  ) => {
     if (!openRef.current) return;
+    const clean = spokenText.trim();
+    if (!clean) {
+      if (listenAfter && autoHandsFreeRef.current && !submittingRef.current) {
+        startListeningTurn();
+      } else {
+        setPhase('idle');
+      }
+      return;
+    }
+
     clearTimers();
     stopMic();
     setPhase('speaking');
-    speakChinese(hanziText, speechRateRef.current, {
+    speakChinese(clean, speechRateRef.current, {
+      voice: voiceMode,
       onEnd: () => {
         if (!openRef.current) return;
         if (listenAfter && autoHandsFreeRef.current && !submittingRef.current) {
@@ -188,19 +221,23 @@ export function AiVoiceCallModal({
             if (openRef.current && !submittingRef.current) {
               startListeningTurn();
             }
-          }, 420);
+          }, 340);
         } else {
           setPhase('idle');
         }
       },
       onError: () => {
         if (!openRef.current) return;
-        setPhase('idle');
+        if (listenAfter && autoHandsFreeRef.current && !submittingRef.current) {
+          startListeningTurn();
+        } else {
+          setPhase('idle');
+        }
       }
     });
   };
 
-  const submitSpokenTurn = async (spokenText: string) => {
+  const submitSpokenTurn = async (spokenText: string, usedLang?: SpeechInputLang) => {
     const clean = spokenText.trim();
     if (!clean || submittingRef.current) return;
     submittingRef.current = true;
@@ -217,17 +254,21 @@ export function AiVoiceCallModal({
         method: 'POST',
         body: JSON.stringify({
           ...(sessionId ? { sessionId } : {}),
-          transcript: clean
+          transcript: clean,
+          speechLang: usedLang || speechLangRef.current
         })
       });
 
       if (!openRef.current) return;
 
+      const spokenOut = res.speakText || res.replyVi || res.replyHanzi;
       setTotalTurns((n) => n + 1);
       setLastReply({
         hanzi: res.replyHanzi,
         pinyin: res.replyPinyin,
         vi: res.replyVi,
+        speakText: spokenOut,
+        isChinesePractice: res.isChinesePractice,
         score: res.turnScore,
         strengthNote: res.strengthNote
       });
@@ -248,11 +289,20 @@ export function AiVoiceCallModal({
 
       onTurnCommitted(res);
       submittingRef.current = false;
-      playTutorVoice(res.speakText || res.replyHanzi, true);
+      playTutorVoice(spokenOut, true, 'bilingual');
     } catch (err: any) {
       submittingRef.current = false;
       setPhase('idle');
       notify(err?.message || 'Kết nối thoại AI tạm gián đoạn.', 'warn');
+    }
+  };
+
+  const handleSwitchSpeechLang = (nextLang: SpeechInputLang) => {
+    if (nextLang === speechLang) return;
+    setSpeechLang(nextLang);
+    speechLangRef.current = nextLang;
+    if (phaseRef.current === 'listening') {
+      startListeningTurn(nextLang);
     }
   };
 
@@ -274,12 +324,13 @@ export function AiVoiceCallModal({
     setTypedTurn('');
 
     const greeting = {
-      hanzi: '你好！我们可以用中文聊天，别紧张，说错了我会帮你改正！',
-      pinyin: 'Nǐ hǎo! Wǒmen kěyǐ yòng Zhōngwén liáotiān, bié jǐnzhāng, shuō cuò le wǒ huì bāng nǐ gǎizhèng!',
-      vi: 'Chào bạn! Mình cùng nói chuyện tiếng Trung nhé — cứ nói tự nhiên, sai đâu mình sửa giúp và cập nhật vào lộ trình!'
+      hanzi: '你好！',
+      pinyin: 'Nǐ hǎo!',
+      vi: 'Chào bạn! Bạn muốn hỏi tiếng Trung hay trò chuyện chủ đề gì cứ nói ngay nhé.',
+      speakText: 'Chào bạn! Bạn cứ hỏi hoặc nói chuyện tiếng Trung với mình ngay nhé.'
     };
     setLastReply(greeting);
-    playTutorVoice(greeting.hanzi, true);
+    playTutorVoice(greeting.speakText, true, 'bilingual');
 
     const timer = window.setInterval(() => {
       setCallSeconds((s) => s + 1);
@@ -306,7 +357,7 @@ export function AiVoiceCallModal({
       stopMic();
       setPhase('idle');
     } else if (phase === 'speaking') {
-      // Interrupt AI & start speaking immediately
+      // Interrupt AI & start speaking immediately (barge-in)
       startListeningTurn();
     } else if (phase === 'idle') {
       startListeningTurn();
@@ -317,12 +368,20 @@ export function AiVoiceCallModal({
 
   const phaseLabel =
     phase === 'listening'
-      ? 'Đang nghe bạn nói...'
+      ? speechLang === 'vi-VN'
+        ? 'Đang nghe bạn nói (Việt – Trung)...'
+        : 'Đang nghe bạn nói tiếng Trung...'
       : phase === 'thinking'
-      ? 'Gia sư đang phân tích câu nói...'
+      ? 'Gia sư đang trả lời...'
       : phase === 'speaking'
       ? 'Gia sư đang nói · Chạm để nói xen'
       : 'Chạm vào vòng tròn hoặc micro để nói';
+
+  const hasPureHanziReplay = Boolean(
+    lastReply?.hanzi &&
+      /[\u4e00-\u9fff]/.test(lastReply.hanzi) &&
+      lastReply.hanzi.trim() !== lastReply.speakText.trim()
+  );
 
   return (
     <div className="fixed inset-0 z-50 bg-[#0E111B]/95 backdrop-blur-xl text-white flex flex-col fade-in">
@@ -386,8 +445,36 @@ export function AiVoiceCallModal({
         </div>
       </div>
 
+      {/* Speech Input Channel Toggle (Vietnamese-Bilingual vs Pure Mandarin Practice) */}
+      <div className="relative z-10 px-4 pt-1 flex justify-center">
+        <div className="inline-flex items-center p-1 rounded-full bg-white/[0.08] border border-white/10">
+          <button
+            type="button"
+            onClick={() => handleSwitchSpeechLang('vi-VN')}
+            className={`px-3.5 py-1 rounded-full text-xs font-bold transition ${
+              speechLang === 'vi-VN'
+                ? 'bg-white text-lacquer shadow-sm'
+                : 'text-slate-300 hover:text-white'
+            }`}
+          >
+            Hỏi đáp Việt – Trung
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSwitchSpeechLang('zh-CN')}
+            className={`px-3.5 py-1 rounded-full text-xs font-bold transition ${
+              speechLang === 'zh-CN'
+                ? 'bg-white text-lacquer shadow-sm'
+                : 'text-slate-300 hover:text-white'
+            }`}
+          >
+            Luyện nói tiếng Trung
+          </button>
+        </div>
+      </div>
+
       {/* Center Stage: Living Voice Orb + Live Transcript + Instant Error Coach */}
-      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4 flex flex-col items-center justify-center gap-5">
+      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4 flex flex-col items-center justify-center gap-4">
         {/* Interactive Living Voice Orb */}
         <div className="flex flex-col items-center gap-3">
           <button
@@ -396,7 +483,6 @@ export function AiVoiceCallModal({
             aria-label={phaseLabel}
             className="relative group focus:outline-none"
           >
-            {/* Expanding pulse rings when active */}
             {(phase === 'listening' || phase === 'speaking') && (
               <>
                 <span
@@ -440,16 +526,16 @@ export function AiVoiceCallModal({
             </div>
           </button>
 
-          <div className="text-center space-y-1">
+          <div className="text-center space-y-1.5">
             <div className="text-xs sm:text-sm font-bold text-slate-200">{phaseLabel}</div>
             {liveTranscript && (
               <div className="px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-sm font-han text-emerald-200 max-w-md mx-auto">
                 “{liveTranscript}”
               </div>
             )}
-            {!liveTranscript && lastUserSpoken && phase === 'thinking' && (
+            {!liveTranscript && lastUserSpoken && (
               <div className="text-xs text-slate-400 font-han max-w-md mx-auto">
-                Bạn vừa nói: “{lastUserSpoken}”
+                Bạn: “{lastUserSpoken}”
               </div>
             )}
           </div>
@@ -485,7 +571,7 @@ export function AiVoiceCallModal({
                     <span className="font-bold text-emerald-300">{err.correction}</span>
                     <button
                       type="button"
-                      onClick={() => playTutorVoice(err.correction, false)}
+                      onClick={() => playTutorVoice(err.correction, false, 'female')}
                       title="Nghe cách nói chuẩn"
                       className="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold text-white"
                     >
@@ -502,36 +588,54 @@ export function AiVoiceCallModal({
           </div>
         )}
 
-        {/* Positive Praise Pill when learner spoke accurately */}
-        {activeErrors.length === 0 && lastReply?.score !== undefined && totalTurns > 0 && (
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 text-xs font-bold fade-in">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>
-              {lastReply.strengthNote || 'Phát âm & diễn đạt tự nhiên!'} ({lastReply.score.toFixed(1)}/10)
-            </span>
-          </div>
-        )}
+        {/* Positive Praise Pill when learner spoke Chinese accurately */}
+        {activeErrors.length === 0 &&
+          lastReply?.isChinesePractice &&
+          lastReply?.score !== undefined &&
+          totalTurns > 0 && (
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 text-xs font-bold fade-in">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>
+                {lastReply.strengthNote || 'Phát âm & diễn đạt tự nhiên!'} ({lastReply.score.toFixed(1)}/10)
+              </span>
+            </div>
+          )}
 
         {/* Latest Tutor Spoken Subtitle Card */}
         {showSubtitles && lastReply && (
           <div className="w-full max-w-lg rounded-2xl bg-white/[0.07] border border-white/10 p-4 text-center space-y-1.5">
-            <div className="font-serifhan text-lg sm:text-xl font-bold text-white leading-snug">
-              {lastReply.hanzi}
-            </div>
+            {lastReply.hanzi && (
+              <div className="font-serifhan text-lg sm:text-xl font-bold text-white leading-snug">
+                {lastReply.hanzi}
+              </div>
+            )}
             {lastReply.pinyin && (
               <div className="text-xs font-semibold text-amber-300">{lastReply.pinyin}</div>
             )}
-            {lastReply.vi && (
-              <div className="text-xs text-slate-300 leading-relaxed">{lastReply.vi}</div>
+            {(lastReply.vi || lastReply.speakText) && (
+              <div className="text-xs sm:text-[13px] text-slate-200 leading-relaxed">
+                {!lastReply.isChinesePractice && lastReply.speakText.length > (lastReply.vi?.length || 0)
+                  ? lastReply.speakText
+                  : lastReply.vi}
+              </div>
             )}
-            <div className="pt-1 flex items-center justify-center gap-2">
+            <div className="pt-1.5 flex flex-wrap items-center justify-center gap-2">
               <button
                 type="button"
-                onClick={() => playTutorVoice(lastReply.hanzi, false)}
+                onClick={() => playTutorVoice(lastReply.speakText, false, 'bilingual')}
                 className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-bold text-slate-100 transition"
               >
                 <Volume2 className="w-3.5 h-3.5" /> Nghe lại
               </button>
+              {hasPureHanziReplay && (
+                <button
+                  type="button"
+                  onClick={() => playTutorVoice(lastReply.hanzi, false, 'female')}
+                  className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-indigo-500/25 hover:bg-indigo-500/35 border border-indigo-400/35 text-[11px] font-bold text-indigo-100 transition"
+                >
+                  <Volume2 className="w-3.5 h-3.5" /> Đọc tiếng Trung
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setAutoHandsFree((v) => !v)}
@@ -563,7 +667,7 @@ export function AiVoiceCallModal({
           <input
             value={typedTurn}
             onChange={(e) => setTypedTurn(e.target.value)}
-            placeholder="Nhập câu tiếng Trung để luyện thoại..."
+            placeholder="Nhập câu hỏi tiếng Việt hoặc câu tiếng Trung..."
             className="flex-1 px-4 py-2.5 rounded-full bg-white/10 border border-white/15 text-base sm:text-sm text-white placeholder:text-slate-400 font-han focus:outline-none focus:border-indigo-400"
           />
           <button
