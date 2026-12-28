@@ -1282,6 +1282,8 @@ export async function generateVoiceTutorTurn(params: {
         }
         rawSpeak = rawSpeak
           .replace(/([\u4e00-\u9fff][，。？！]?)\s*[（(][A-Za-zāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜü0-9\s'·,.\-?!]{1,80}[）)]/g, '$1')
+          // Strip redundant ", đọc là <pinyin>" right after Hanzi so TTS never repeats the syllable twice
+          .replace(/([\u4e00-\u9fff])\s*[,，]?\s*(?:đọc là|phát âm là)\s+[A-Za-zāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜü\s'·-]{1,40}(?=[.,?!。？！\s]|$)/gi, '$1')
           .replace(/[\[\]{}"*_`#~]+/g, ' ')
           .replace(/\s+/g, ' ')
           .trim();
