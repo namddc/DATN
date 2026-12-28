@@ -14,8 +14,37 @@ const DATA_IMAGE_URI_RE = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=
 
 export const aiController = {
   async listSessions(req: AuthRequest, res: Response) {
-    const sessions = await aiRepository.listSessions(req.user!.userId);
-    res.json({ sessions });
+    const userId = req.user!.userId;
+    const includeLatest = req.query.includeLatest === '1' || req.query.includeLatest === 'true';
+    let sessions = await aiRepository.listSessions(userId);
+
+    if (!includeLatest) {
+      res.json({ sessions });
+      return;
+    }
+
+    // Single round-trip bootstrap for AiTutorPage: ensure at least 1 session exists and return its messages
+    if (sessions.length === 0) {
+      const created = await aiRepository.createSession(userId, 'Hội thoại cùng Gia sư AI', 'qa');
+      const summary = {
+        id: created.id,
+        userId: created.userId,
+        title: created.title,
+        mode: created.mode,
+        createdAt: created.createdAt,
+        updatedAt: created.updatedAt,
+        _count: { messages: created.messages.length },
+        hasUserMessages: false
+      };
+      res.json({ sessions: [summary], activeSession: created });
+      return;
+    }
+
+    const requestedId = typeof req.query.activeId === 'string' ? req.query.activeId : undefined;
+    const targetId =
+      (requestedId && sessions.some((s) => s.id === requestedId) ? requestedId : sessions[0]?.id) || null;
+    const activeSession = targetId ? await aiRepository.findSession(targetId, userId) : null;
+    res.json({ sessions, activeSession });
   },
 
   async createSession(req: AuthRequest, res: Response) {

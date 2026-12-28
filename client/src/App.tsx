@@ -45,15 +45,19 @@ export function prefetchRoute(path: string): void {
     void loadDictionaryPage();
   } else if (path === '/vocab') {
     void loadVocabPage();
+    void apiFetchCached('/vocab?page=1&limit=24').catch(() => {});
   } else if (path === '/grammar') {
     void loadGrammarPage();
+    void apiFetchCached('/grammar', { ttlMs: 300_000 }).catch(() => {});
   } else if (path === '/skills') {
     void loadSkillsPage();
+    void apiFetchCached('/skills/summary', { ttlMs: 300_000 }).catch(() => {});
   } else if (path === '/hsk') {
     void loadHskExamPage();
-    void apiFetchCached('/exams').catch(() => {});
+    void apiFetchCached('/exams', { ttlMs: 180_000 }).catch(() => {});
   } else if (path === '/ai-tutor') {
     void loadAiTutorPage();
+    void apiFetchCached('/ai/sessions?includeLatest=1').catch(() => {});
   }
 }
 

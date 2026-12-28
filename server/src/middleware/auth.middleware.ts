@@ -15,7 +15,7 @@ interface CachedAuthUser {
   expiresAt: number;
 }
 
-const AUTH_USER_TTL_MS = 15_000;
+const AUTH_USER_TTL_MS = 60_000;
 const authUserCache = new Map<string, CachedAuthUser>();
 
 export function invalidateAuthUserCache(userId?: string): void {

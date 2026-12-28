@@ -240,11 +240,14 @@ async function compressImageFile(file: File): Promise<AttachedImage> {
 }
 
 export function AiTutorPage() {
-  const initialSessions = getCachedApi<{ sessions: any[] }>('/ai/sessions')?.sessions ?? [];
-  const initialActiveId = initialSessions[0]?.id ?? null;
-  const initialMessages = initialActiveId
-    ? getCachedApi<{ session: any }>(`/ai/sessions/${initialActiveId}/messages`)?.session?.messages ?? []
-    : [];
+  const initialBootstrap = getCachedApi<{ sessions: any[]; activeSession?: any }>('/ai/sessions?includeLatest=1');
+  const initialSessions = initialBootstrap?.sessions ?? getCachedApi<{ sessions: any[] }>('/ai/sessions')?.sessions ?? [];
+  const initialActiveId = initialBootstrap?.activeSession?.id ?? initialSessions[0]?.id ?? null;
+  const initialMessages =
+    initialBootstrap?.activeSession?.messages ??
+    (initialActiveId
+      ? getCachedApi<{ session: any }>(`/ai/sessions/${initialActiveId}/messages`)?.session?.messages ?? []
+      : []);
   const { user, notify } = useApp();
   const [sessions, setSessions] = useState<any[]>(initialSessions);
   const [activeId, setActiveId] = useState<string | null>(initialActiveId);
@@ -384,21 +387,21 @@ export function AiTutorPage() {
     setLoadError(null);
     if (sessions.length === 0) setLoadingSessions(true);
     try {
-      const res = await apiFetchCached<{ sessions: any[] }>('/ai/sessions', { force });
-      let list = res.sessions;
-      if (list.length === 0) {
-        const created = await apiFetch<{ session: any }>('/ai/sessions', {
-          method: 'POST',
-          body: JSON.stringify({ title: 'Hội thoại cùng Gia sư AI', mode: 'qa' })
-        });
-        list = [created.session];
-      }
+      const targetHint = selectId || activeId || '';
+      const path = `/ai/sessions?includeLatest=1${targetHint ? `&activeId=${encodeURIComponent(targetHint)}` : ''}`;
+      const res = await apiFetchCached<{ sessions: any[]; activeSession?: any }>(path, { force });
+      const list = res.sessions || [];
       setSessions(list);
-      const target = selectId || activeId || list[0]?.id;
-      if (target) {
-        setActiveId(target);
-        const detail = await apiFetchCached<{ session: any }>(`/ai/sessions/${target}/messages`, { force });
-        setMessages(detail.session.messages || []);
+      if (res.activeSession) {
+        setActiveId(res.activeSession.id);
+        setMessages(res.activeSession.messages || []);
+      } else {
+        const target = selectId || activeId || list[0]?.id;
+        if (target) {
+          setActiveId(target);
+          const detail = await apiFetchCached<{ session: any }>(`/ai/sessions/${target}/messages`, { force });
+          setMessages(detail.session.messages || []);
+        }
       }
     } catch (err: any) {
       const msg = err?.message || 'Không thể tải danh sách hội thoại AI.';

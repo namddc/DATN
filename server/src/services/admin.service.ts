@@ -263,6 +263,7 @@ export const adminService = {
 
   async syncAllCaches() {
     learningRepository.invalidateAllCaches();
+    examRepository.invalidateCatalogCache();
     dictionaryService.invalidateVocabIndex({ clearAllCaches: true });
     learnerProfileService.invalidateVocabCache();
     invalidateSpeakingCache();
@@ -552,6 +553,7 @@ export const adminService = {
       return createdExam;
     });
 
+    examRepository.invalidateCatalogCache();
     invalidatePublicStatsCache();
     return {
       exam,

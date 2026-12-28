@@ -1,6 +1,8 @@
 const DEFAULT_TIMEOUT_MS = 15_000;
-const DEFAULT_CACHE_TTL_MS = 30_000;
+const DEFAULT_CACHE_TTL_MS = 120_000;
 const RETRY_DELAY_MS = 300;
+const SESSION_CACHE_PREFIX = 'hanyuai_api_v1:';
+const MAX_SESSION_ITEM_CHARS = 180_000;
 
 interface CacheEntry<T = unknown> {
   data: T;
@@ -10,6 +12,52 @@ interface CacheEntry<T = unknown> {
 const apiCache = new Map<string, CacheEntry>();
 const inflightGets = new Map<string, Promise<unknown>>();
 
+function readSessionCache<T>(path: string): CacheEntry<T> | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(`${SESSION_CACHE_PREFIX}${path}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CacheEntry<T>;
+    if (parsed && typeof parsed.fetchedAt === 'number' && 'data' in parsed) {
+      return parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function writeSessionCache<T>(path: string, entry: CacheEntry<T>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const serialized = JSON.stringify(entry);
+    if (serialized.length > MAX_SESSION_ITEM_CHARS) return;
+    window.sessionStorage.setItem(`${SESSION_CACHE_PREFIX}${path}`, serialized);
+  } catch {
+    // ignore quota errors
+  }
+}
+
+function clearSessionCache(prefixes?: string[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const toRemove: string[] = [];
+    for (let i = 0; i < window.sessionStorage.length; i++) {
+      const k = window.sessionStorage.key(i);
+      if (!k || !k.startsWith(SESSION_CACHE_PREFIX)) continue;
+      const apiPath = k.slice(SESSION_CACHE_PREFIX.length);
+      if (!prefixes || prefixes.length === 0 || prefixes.some((p) => apiPath.startsWith(p))) {
+        toRemove.push(k);
+      }
+    }
+    for (const k of toRemove) {
+      window.sessionStorage.removeItem(k);
+    }
+  } catch {
+    // ignore
+  }
+}
+
 const syncChannel =
   typeof window !== 'undefined' && 'BroadcastChannel' in window
     ? new BroadcastChannel('hanyuai_data_sync')
@@ -18,6 +66,7 @@ const syncChannel =
 function applyLocalInvalidation(prefixes?: string[]): void {
   if (!prefixes || prefixes.length === 0) {
     apiCache.clear();
+    clearSessionCache();
     return;
   }
   for (const key of apiCache.keys()) {
@@ -25,6 +74,7 @@ function applyLocalInvalidation(prefixes?: string[]): void {
       apiCache.delete(key);
     }
   }
+  clearSessionCache(prefixes);
 }
 
 syncChannel?.addEventListener('message', (evt: MessageEvent) => {
@@ -34,6 +84,7 @@ syncChannel?.addEventListener('message', (evt: MessageEvent) => {
   } else if (payload?.type === 'clear') {
     apiCache.clear();
     inflightGets.clear();
+    clearSessionCache();
   }
 });
 
@@ -47,12 +98,20 @@ export class ApiError extends Error {
 }
 
 export function getCachedApi<T>(path: string): T | null {
-  const hit = apiCache.get(path);
-  return hit ? (hit.data as T) : null;
+  const mem = apiCache.get(path);
+  if (mem) return mem.data as T;
+  const persisted = readSessionCache<T>(path);
+  if (persisted) {
+    apiCache.set(path, persisted);
+    return persisted.data;
+  }
+  return null;
 }
 
 export function setCachedApi<T>(path: string, data: T): void {
-  apiCache.set(path, { data, fetchedAt: Date.now() });
+  const entry: CacheEntry<T> = { data, fetchedAt: Date.now() };
+  apiCache.set(path, entry);
+  writeSessionCache(path, entry);
 }
 
 export function invalidateApiCache(prefixes?: string[], broadcast = true): void {
@@ -69,6 +128,7 @@ export function invalidateApiCache(prefixes?: string[], broadcast = true): void 
 export function clearApiCache(broadcast = true): void {
   apiCache.clear();
   inflightGets.clear();
+  clearSessionCache();
   if (broadcast && syncChannel) {
     try {
       syncChannel.postMessage({ type: 'clear' });
@@ -201,7 +261,14 @@ export async function apiFetchCached<T>(
   opts: { ttlMs?: number; force?: boolean } = {}
 ): Promise<T> {
   const ttlMs = opts.ttlMs ?? DEFAULT_CACHE_TTL_MS;
-  const hit = apiCache.get(path);
+  let hit = apiCache.get(path);
+  if (!hit) {
+    const persisted = readSessionCache<T>(path);
+    if (persisted) {
+      apiCache.set(path, persisted);
+      hit = persisted;
+    }
+  }
   if (!opts.force && hit && Date.now() - hit.fetchedAt < ttlMs) {
     return hit.data as T;
   }

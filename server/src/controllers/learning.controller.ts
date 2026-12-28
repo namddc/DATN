@@ -295,8 +295,10 @@ export const learningController = {
 
   // HSK Exams
   async listExams(req: AuthRequest, res: Response) {
-    const exams = await examService.listExams(req.user!.userId);
-    const attempts = await examService.getAttempts(req.user!.userId);
+    const [exams, attempts] = await Promise.all([
+      examService.listExams(req.user!.userId),
+      examService.getAttempts(req.user!.userId)
+    ]);
     res.json({ exams, attempts });
   },
 

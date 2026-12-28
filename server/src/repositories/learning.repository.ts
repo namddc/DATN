@@ -1,8 +1,9 @@
 import { VocabStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 
-const REPO_CACHE_TTL_MS = 60_000;
+const REPO_CACHE_TTL_MS = 300_000;
 let vocabCountsCache: { value: Record<string, number>; expiresAt: number } | null = null;
+let grammarLessonsCache: { value: any[]; expiresAt: number } | null = null;
 let skillCountsCache: {
   value: Record<number, { listening: number; reading: number; writing: number }>;
   expiresAt: number;
@@ -10,7 +11,7 @@ let skillCountsCache: {
 const listeningCache = new Map<string, { value: any[]; expiresAt: number }>();
 const readingCache = new Map<string, { value: any[]; expiresAt: number }>();
 
-async function getVocabCountsByLevel(): Promise<Record<string, number>> {
+export async function getVocabCountsByLevel(): Promise<Record<string, number>> {
   const now = Date.now();
   if (vocabCountsCache && vocabCountsCache.expiresAt > now) {
     return { ...vocabCountsCache.value };
@@ -39,6 +40,7 @@ async function getVocabCountsByLevel(): Promise<Record<string, number>> {
 export const learningRepository = {
   invalidateAllCaches() {
     vocabCountsCache = null;
+    grammarLessonsCache = null;
     skillCountsCache = null;
     listeningCache.clear();
     readingCache.clear();
@@ -172,23 +174,38 @@ export const learningRepository = {
     return deleted;
   },
 
-  // Grammar
+  // Grammar — cache static 414-lesson catalog in memory (5m TTL) and fetch only tiny user progress rows
   async getGrammarWithProgress(userId: string) {
-    const lessons = await prisma.grammarLesson.findMany({
-      orderBy: [{ hskLevel: 'asc' }, { id: 'asc' }],
-      include: {
-        userProgress: {
-          where: { userId },
-          select: { completed: true, score: true }
-        }
-      }
-    });
+    const now = Date.now();
+    const lessonsPromise =
+      grammarLessonsCache && grammarLessonsCache.expiresAt > now
+        ? Promise.resolve(grammarLessonsCache.value)
+        : prisma.grammarLesson
+            .findMany({
+              orderBy: [{ hskLevel: 'asc' }, { id: 'asc' }]
+            })
+            .then((rows) => {
+              grammarLessonsCache = { value: rows, expiresAt: Date.now() + REPO_CACHE_TTL_MS };
+              return rows;
+            });
 
-    return lessons.map((l) => ({
-      ...l,
-      completed: l.userProgress[0]?.completed ?? false,
-      score: l.userProgress[0]?.score ?? 0
-    }));
+    const [lessons, progressRows] = await Promise.all([
+      lessonsPromise,
+      prisma.userGrammarProgress.findMany({
+        where: { userId },
+        select: { lessonId: true, completed: true, score: true }
+      })
+    ]);
+
+    const progressMap = new Map(progressRows.map((p) => [p.lessonId, p]));
+    return lessons.map((l) => {
+      const p = progressMap.get(l.id);
+      return {
+        ...l,
+        completed: p?.completed ?? false,
+        score: p?.score ?? 0
+      };
+    });
   },
 
   findGrammarById(id: number) {

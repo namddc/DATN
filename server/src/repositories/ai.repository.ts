@@ -41,11 +41,18 @@ export const aiRepository = {
     });
   },
 
-  findSession(sessionId: string, userId: string) {
-    return prisma.chatSession.findFirst({
+  async findSession(sessionId: string, userId: string) {
+    const session = await prisma.chatSession.findFirst({
       where: { id: sessionId, userId },
-      include: { messages: { orderBy: { createdAt: 'asc' } } }
+      include: {
+        messages: {
+          orderBy: { createdAt: 'desc' },
+          take: 120
+        }
+      }
     });
+    if (!session) return null;
+    return { ...session, messages: session.messages.reverse() };
   },
 
   createSession(userId: string, title: string, mode = 'qa') {

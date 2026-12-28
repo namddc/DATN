@@ -1,4 +1,5 @@
 import { prisma } from '../lib/prisma';
+import { getVocabCountsByLevel } from '../repositories/learning.repository';
 import { userRepository } from '../repositories/user.repository';
 import { learnerProfileService } from './learner-profile.service';
 
@@ -42,7 +43,7 @@ export const dashboardService = {
 
     const [
       user,
-      totalVocab,
+      vocabCounts,
       masteredVocab,
       learningVocab,
       grammarProgress,
@@ -56,14 +57,15 @@ export const dashboardService = {
       aiProfile
     ] = await Promise.all([
       userRepository.findSafeById(userId),
-      prisma.vocabulary.count(),
+      getVocabCountsByLevel(),
       prisma.userVocabProgress.count({ where: { userId, status: 'mastered' } }),
       prisma.userVocabProgress.count({ where: { userId, status: 'learning' } }),
       prisma.userGrammarProgress.findMany({ where: { userId } }),
-      prisma.writingSubmission.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } }),
+      prisma.writingSubmission.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take: 30 }),
       prisma.examAttempt.findMany({
         where: { userId },
         orderBy: { createdAt: 'desc' },
+        take: 25,
         include: {
           exam: {
             include: {
@@ -93,6 +95,7 @@ export const dashboardService = {
     if (!user) {
       throw Object.assign(new Error('Không tìm thấy tài khoản học viên.'), { status: 404 });
     }
+    const totalVocab = vocabCounts.total || 0;
 
     // 1. Weekly study chart from real StudyActivity rows (UTC+7)
     const minutesByDate = new Map<string, number>();
