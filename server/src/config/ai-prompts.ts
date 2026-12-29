@@ -206,7 +206,7 @@ export const VOICE_TUTOR_CONFIG = {
 };
 
 export const DICTIONARY_LOOKUP_CONFIG = {
-  maxTokens: 680,
+  maxTokens: 1250,
   temperature: 0.15,
   buildSystemPrompt: () =>
     `Bạn là từ điển Trung–Việt chuẩn học thuật (phong cách Hanzii, chuẩn HSK 3.0). Trả lời NGẮN GỌN, CHÍNH XÁC, KHÔNG giải thích thừa.\n` +
@@ -216,7 +216,7 @@ export const DICTIONARY_LOOKUP_CONFIG = {
 };
 
 export const VI_ZH_DICTIONARY_CONFIG = {
-  maxTokens: 780,
+  maxTokens: 1050,
   temperature: 0.15,
   buildSystemPrompt: () =>
     `Bạn là từ điển Việt–Trung chuẩn học thuật & giao tiếp hiện đại (chuẩn HSK 3.0 cho người Việt). Trả lời NGẮN GỌN, TỰ NHIÊN như người bản xứ, KHÔNG giải thích thừa.\n` +

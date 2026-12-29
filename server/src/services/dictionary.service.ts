@@ -16,6 +16,7 @@ import {
   BilingualEntry,
   DictDirection,
   DictDirectionParam,
+  isPlausiblePinyin,
   splitCleanGlosses
 } from '../lib/bilingual-dict';
 import { prisma } from '../lib/prisma';
@@ -228,6 +229,102 @@ function hasHanzi(s: string): boolean {
 function extractUniqueHanzi(s: string): string[] {
   const matches = s.match(/[\u4e00-\u9fff]/g) || [];
   return Array.from(new Set(matches));
+}
+
+// Supplementary Hán-Việt readings for common Chengyu / HSK 5-7 characters absent from hanzi-core-dict.json
+const EXTRA_HAN_VIET: Record<string, string> = {
+  '添': 'THIÊM',
+  '蛇': 'XÀ',
+  '卷': 'QUYỂN',
+  '醋': 'THỐ',
+  '排': 'BÀI',
+  '骨': 'CỐT',
+  '介': 'GIỚI',
+  '糊': 'HỒ',
+  '涂': 'ĐỒ',
+  '焦': 'TIÊU',
+  '烂': 'LẠN',
+  '额': 'NGẠCH',
+  '拼': 'BÍNH',
+  '博': 'BÁC',
+  '讽': 'PHÚNG',
+  '刺': 'THÍCH',
+  '惭': 'TÀM',
+  '愧': 'QUÝ',
+  '谨': 'CẨN',
+  '慎': 'THẬN',
+  '尴': 'GIAM',
+  '尬': 'GIỚI',
+  '嚣': 'HIÊU',
+  '倔': 'QUẬT',
+  '犟': 'CƯỠNG'
+};
+
+/**
+ * Clean emoji, zero-width characters, and stray wrapping punctuation from a lookup query.
+ * When Hanzi is present alongside emojis/symbols (e.g. "你好😊🔥"), extracts the clean Hanzi span.
+ */
+function sanitizeDictionaryQuery(raw: string): string {
+  const noEmoji = (raw || '')
+    .replace(/[\u200B-\u200D\uFEFF\uFE0E\uFE0F]/g, '')
+    .replace(/\p{Extended_Pictographic}/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!noEmoji) return '';
+  if (hasHanzi(noEmoji)) {
+    const stripped = noEmoji
+      .replace(/^[^\u4e00-\u9fff\p{L}0-9]+/u, '')
+      .replace(/[^\u4e00-\u9fff\p{L}0-9]+$/u, '')
+      .trim();
+    if (stripped) return stripped;
+  }
+  return noEmoji;
+}
+
+/**
+ * Guardrail preventing punctuation-only, XSS/SQLi probes, spam repetition, or keyboard-smash
+ * gibberish from triggering expensive live LLM calls (keeps them <10ms & 0 tokens).
+ */
+function isJunkOrInvalidLookupQuery(rawOriginal: string, cleaned: string): boolean {
+  const orig = (rawOriginal || '').trim();
+  if (!cleaned) return true;
+  if (orig.length > 100) return true;
+  // Must contain at least one real letter or Hanzi character
+  if (!/[\p{L}\u4e00-\u9fff]/u.test(cleaned)) return true;
+  // Block HTML / XSS tags & script probes
+  if (/<\/?[a-z!][^>]*>/i.test(orig) || /javascript\s*:/i.test(orig)) return true;
+  // Block obvious SQLi patterns
+  if (
+    /(?:['"`]\s*(?:or|and)\s+[\w'"=]+|--\s*$|;\s*(?:drop|select|delete|insert|update|alter)\b|\bunion\s+(?:all\s+)?select\b)/i.test(
+      orig
+    )
+  ) {
+    return true;
+  }
+  // Excessive character repetition (e.g. "aaaaaaaaa...")
+  if (/(.)\1{5,}/u.test(cleaned)) return true;
+
+  // For non-Hanzi queries, reject alphanumeric keyboard-smash & impossible gibberish
+  if (!hasHanzi(cleaned)) {
+    const flat = stripAccents(cleaned);
+    // Mixed letters + 3+ digits inside the same token (e.g. "asdfghjkl99999qqq")
+    if (/[a-z]{3,}\d{3,}|\d{3,}[a-z]{3,}/i.test(flat)) return true;
+    // Mostly digits/symbols
+    const letterCount = (flat.match(/[a-z]/g) || []).length;
+    const digitCount = (flat.match(/\d/g) || []).length;
+    if (letterCount === 0 || (digitCount >= 4 && digitCount >= letterCount)) return true;
+
+    const tokens = flat.split(/\s+/).filter(Boolean);
+    if (tokens.length === 1 && !isPlausiblePinyin(cleaned)) {
+      const tok = tokens[0].replace(/[^a-z]/g, '');
+      // Long unspaced Latin string that is not valid Pinyin and contains no Vietnamese spaces
+      if (tok.length >= 14) return true;
+      // 6+ pure consonants with zero vowels (e.g. "bcdfghjkl")
+      if (tok.length >= 6 && !/[aeiouy]/.test(tok)) return true;
+    }
+  }
+  return false;
 }
 
 function loadCoreDictOnce(): CoreHanziDictFile | null {
@@ -489,17 +586,21 @@ function safePinyin(hanzi: string): string {
 }
 
 function resolveOfflineTraditional(word: string, core: CoreHanziDictFile | null): string {
-  if (!core || !word) return word;
+  if (!word) return word;
+  if (word === '你') return '你';
+  if (!core) return word;
   if (core.phraseTrad[word]) return core.phraseTrad[word];
-  return [...word].map((ch) => core.chars[ch]?.t || ch).join('');
+  return [...word].map((ch) => (ch === '你' ? '你' : core.chars[ch]?.t || ch)).join('');
 }
 
 function resolveOfflineHanViet(word: string, core: CoreHanziDictFile | null): string {
-  if (!core || !word) return '';
+  if (!word) return '';
   const hanziOnly = word.match(/[\u4e00-\u9fff]/g) || [];
   if (!hanziOnly.length) return '';
-  const parts = hanziOnly.map((ch) => core.chars[ch]?.hv || '').filter(Boolean);
-  return parts.length === hanziOnly.length ? parts.join(' ') : parts.join(' ');
+  const parts = hanziOnly
+    .map((ch) => core?.chars[ch]?.hv || EXTRA_HAN_VIET[ch] || '')
+    .filter(Boolean);
+  return parts.join(' ');
 }
 
 function buildOfflineSenses(v: IndexedVocab): DictionarySenseGroup[] {
@@ -562,9 +663,9 @@ function buildCharacterBreakdowns(
 
     return {
       char: ch,
-      traditional: offline?.t || ai?.traditional || ch,
+      traditional: ch === '你' ? '你' : offline?.t || ai?.traditional || ch,
       pinyin: ai?.pinyin || offline?.p || dbChar?.pinyin || safePinyin(ch),
-      hanViet: (ai?.hanViet || offline?.hv || '').toUpperCase(),
+      hanViet: (ai?.hanViet || offline?.hv || EXTRA_HAN_VIET[ch] || '').toUpperCase(),
       radical: offline?.r || ai?.radical || '',
       radicalMeaning: offline?.rm || ai?.radicalMeaning || '',
       structure: offline?.st || ai?.structure || '',
@@ -582,8 +683,10 @@ export const dictionaryService = {
     limit = 10,
     dir: DictDirectionParam = 'auto'
   ): Promise<{ suggestions: DictionarySuggestItem[]; detectedDirection: DictDirection }> {
-    const q = (rawQuery || '').trim();
-    if (!q) return { suggestions: [], detectedDirection: dir === 'vi-zh' ? 'vi-zh' : 'zh-vi' };
+    const q = sanitizeDictionaryQuery(rawQuery);
+    if (!q || isJunkOrInvalidLookupQuery(rawQuery, q)) {
+      return { suggestions: [], detectedDirection: dir === 'vi-zh' ? 'vi-zh' : 'zh-vi' };
+    }
     const index = await ensureVocabIndex();
     const detectedDirection = bilingualDict.detectDirection(q, dir, vocabPinyinSet);
     const maxItems = Math.min(20, Math.max(1, limit));
@@ -599,8 +702,33 @@ export const dictionaryService = {
       const out: DictionarySuggestItem[] = [];
       const seenHanzi = new Set<string>();
 
-      // Put live PostgreSQL exact/fresh matches first so Admin-added/edited vocab appears immediately!
+      const pushViCandidate = (c: (typeof viHits)[number], idx: number) => {
+        if (out.length >= maxItems || seenHanzi.has(c.entry.hanzi)) return;
+        seenHanzi.add(c.entry.hanzi);
+        const db = byHanzi.get(c.entry.hanzi);
+        out.push({
+          id: db?.id ?? -(idx + 1),
+          hanzi: c.entry.hanzi,
+          pinyin: db?.pinyin || c.entry.pinyin,
+          meaning: db?.meaning || c.entry.meaningText,
+          pos: db?.pos || (c.entry.flags & 1 ? 'Danh từ riêng' : 'Từ vựng'),
+          hskLevel: db?.hskLevel ?? c.entry.hskLevel,
+          topic: db?.topic || (c.entry.hskLevel > 0 ? `HSK 3.0 · Cấp ${c.entry.hskLevel}` : 'Từ điển Việt–Trung'),
+          matchedVi: c.matchedVi,
+          nuanceVi: c.nuanceVi,
+          source: c.matchType === 'curated' ? 'curated' : db ? 'hsk' : 'dict',
+          direction: 'vi-zh'
+        });
+      };
+
+      // Tier 1: Curated high-precision Vietnamese headwords ALWAYS rank first (e.g. ăn cơm -> 吃饭, học sinh -> 学生, xin lỗi -> 对不起)
+      for (let idx = 0; idx < viHits.length; idx++) {
+        if (viHits[idx].matchType === 'curated') pushViCandidate(viHits[idx], idx);
+      }
+
+      // Tier 2: Live PostgreSQL exact matches (ensures Admin-added/edited vocab surfaces immediately!)
       for (const h of dbViHits) {
+        if (out.length >= maxItems) break;
         if (h.matchType !== 'exact' && viHits.length > 0) continue;
         if (seenHanzi.has(h.vocab.hanzi)) continue;
         seenHanzi.add(h.vocab.hanzi);
@@ -618,28 +746,12 @@ export const dictionaryService = {
         });
       }
 
+      // Tier 3: Remaining bilingual dictionary matches
       for (let idx = 0; idx < viHits.length; idx++) {
-        if (out.length >= maxItems) break;
-        const c = viHits[idx];
-        if (seenHanzi.has(c.entry.hanzi)) continue;
-        seenHanzi.add(c.entry.hanzi);
-        const db = byHanzi.get(c.entry.hanzi);
-        out.push({
-          id: db?.id ?? -(idx + 1),
-          hanzi: c.entry.hanzi,
-          pinyin: db?.pinyin || c.entry.pinyin,
-          meaning: db?.meaning || c.entry.meaningText,
-          pos: db?.pos || (c.entry.flags & 1 ? 'Danh từ riêng' : 'Từ vựng'),
-          hskLevel: db?.hskLevel ?? c.entry.hskLevel,
-          topic: db?.topic || (c.entry.hskLevel > 0 ? `HSK 3.0 · Cấp ${c.entry.hskLevel}` : 'Từ điển Việt–Trung'),
-          matchedVi: c.matchedVi,
-          nuanceVi: c.nuanceVi,
-          source: c.matchType === 'curated' ? 'curated' : db ? 'hsk' : 'dict',
-          direction: 'vi-zh'
-        });
+        if (viHits[idx].matchType !== 'curated') pushViCandidate(viHits[idx], idx);
       }
 
-      // Append remaining live DB phrase matches (e.g. newly added multi-word Vietnamese meanings)
+      // Tier 4: Remaining live DB phrase matches
       for (const h of dbViHits) {
         if (out.length >= maxItems) break;
         if (seenHanzi.has(h.vocab.hanzi)) continue;
@@ -661,14 +773,15 @@ export const dictionaryService = {
       return { suggestions: out, detectedDirection: 'vi-zh' };
     }
 
-    // zh-vi mode: combine HSK 3.0 DB index + 94,386-word bilingual dictionary
-    const flatQ = stripAccents(q);
-    const compactQ = normalizePinyinCompact(q);
+    // zh-vi mode: normalize Traditional -> Simplified seamlessly, combine HSK 3.0 DB index + 94k bilingual dictionary
     const qIsHanzi = hasHanzi(q);
+    const searchQ = qIsHanzi ? bilingualDict.normalizeTraditionalToSimplified(q) : q;
+    const flatQ = stripAccents(searchQ);
+    const compactQ = normalizePinyinCompact(searchQ);
 
     const scored: Array<{ item: IndexedVocab; score: number }> = [];
     for (const v of index) {
-      const s = scoreVocabMatch(v, q, flatQ, compactQ, qIsHanzi);
+      const s = scoreVocabMatch(v, searchQ, flatQ, compactQ, qIsHanzi);
       if (s > 0) scored.push({ item: v, score: s });
     }
 
@@ -679,15 +792,21 @@ export const dictionaryService = {
         a.item.hanzi.length - b.item.hanzi.length
     );
 
-    const out: DictionarySuggestItem[] = scored.slice(0, maxItems).map((x) => ({
-      ...toSuggestItem(x.item),
-      source: 'hsk' as const,
-      direction: 'zh-vi' as const
-    }));
+    const out: DictionarySuggestItem[] = [];
+    const seen = new Set<string>();
+    for (const x of scored) {
+      if (seen.has(x.item.hanzi)) continue;
+      seen.add(x.item.hanzi);
+      out.push({
+        ...toSuggestItem(x.item),
+        source: 'hsk' as const,
+        direction: 'zh-vi' as const
+      });
+      if (out.length >= maxItems) break;
+    }
 
     if (out.length < maxItems) {
-      const seen = new Set(out.map((o) => o.hanzi));
-      const extra = bilingualDict.searchHanziOrPinyin(q, maxItems + 4);
+      const extra = bilingualDict.searchHanziOrPinyin(searchQ, maxItems + 4);
       let negId = -1;
       for (const e of extra) {
         if (seen.has(e.hanzi)) continue;
@@ -720,10 +839,37 @@ export const dictionaryService = {
     rawQuery: string,
     opts?: { ai?: boolean; dir?: DictDirectionParam }
   ): Promise<BidirectionalLookupResponse> {
-    const q = (rawQuery || '').trim().slice(0, 80);
-    if (!q) {
+    const rawTrimmed = (rawQuery || '').trim();
+    if (!rawTrimmed) {
       throw Object.assign(new Error('Vui lòng nhập từ cần tra cứu.'), { status: 400 });
     }
+    const q = sanitizeDictionaryQuery(rawTrimmed).slice(0, 80);
+
+    // Block junk / XSS / SQLi / punctuation-only / gibberish BEFORE hitting DB or live AI (0 tokens, <5ms!)
+    if (!q || isJunkOrInvalidLookupQuery(rawTrimmed, q)) {
+      const stats = bilingualDict.getStats();
+      const safePreview = rawTrimmed.slice(0, 48);
+      return {
+        direction: 'vi-zh',
+        canSwitchDirection: false,
+        entry: null,
+        viZh: {
+          query: safePreview,
+          queryType: 'word',
+          summaryVi: 'Từ khóa không hợp lệ hoặc không phải từ tiếng Việt/tiếng Trung. Vui lòng nhập từ vựng, Pinyin hoặc chữ Hán cần tra.',
+          usageNote: '',
+          equivalents: [],
+          relatedPhrases: [],
+          examples: [],
+          source: 'offline',
+          fromCache: true,
+          isAiEnriched: false,
+          canEnrichAi: false,
+          offlineDictSize: stats.bilingualEntriesCount
+        }
+      };
+    }
+
     await ensureVocabIndex();
     const direction = bilingualDict.detectDirection(q, opts?.dir || 'auto', vocabPinyinSet);
     // User can toggle direction manually whenever query isn't pure Chinese characters
@@ -878,54 +1024,9 @@ export const dictionaryService = {
       }
     }
 
-    // Merge newly added/edited PostgreSQL Vocabulary exact hits (not yet in static bilingual-dict.json.gz) right at top!
-    if (!aiResult && dbViHits.length > 0) {
-      for (const hit of dbViHits) {
-        if (hit.matchType !== 'exact') continue;
-        const v = hit.vocab;
-        // If already in curated hits, let curated ordering keep its nuance; otherwise surface live DB entry first!
-        const alreadyCurated = localSearch.candidates.some(
-          (c) => c.entry.hanzi === v.hanzi && c.matchType === 'curated'
-        );
-        if (alreadyCurated || seenHanzi.has(v.hanzi)) continue;
-        seenHanzi.add(v.hanzi);
-        const bi = bilingualDict.getByHanzi(v.hanzi);
-        rawEquivalents.push({
-          hanzi: v.hanzi,
-          traditional: bi?.traditional || resolveOfflineTraditional(v.hanzi, core) || v.hanzi,
-          pinyin: v.pinyin || safePinyin(v.hanzi),
-          hanViet: resolveOfflineHanViet(v.hanzi, core),
-          pos: v.pos || 'Từ vựng',
-          hskLevel: v.hskLevel,
-          vocabId: v.id,
-          userVocabStatus: 'new',
-          register: 'HSK 3.0 · Kho từ vựng',
-          meaningVi: v.meaning,
-          nuanceVi: v.meaning,
-          matchType: 'exact',
-          example:
-            v.exampleHanzi && v.exampleVi
-              ? {
-                  hanzi: v.exampleHanzi,
-                  pinyin: v.examplePinyin || safePinyin(v.exampleHanzi),
-                  vi: v.exampleVi,
-                  source: `HSK ${v.hskLevel}`
-                }
-              : undefined
-        });
-      }
-    }
-
-    // Add local offline equivalents (all of them in offline mode, or top non-duplicate strong ones after AI)
-    const maxLocal = aiResult ? 4 : 8;
-    let addedLocal = 0;
-    for (const cand of localSearch.candidates) {
-      if (addedLocal >= maxLocal) break;
-      if (seenHanzi.has(cand.entry.hanzi)) continue;
-      if (aiResult && cand.score < 95) continue;
+    const pushLocalCand = (cand: (typeof localSearch.candidates)[number]) => {
+      if (seenHanzi.has(cand.entry.hanzi)) return false;
       seenHanzi.add(cand.entry.hanzi);
-      addedLocal += 1;
-
       const db = byHanzi.get(cand.entry.hanzi);
       const bi = cand.entry;
       const cleanMeaning = db?.meaning || bi.meaningText;
@@ -957,6 +1058,61 @@ export const dictionaryService = {
               }
             : undefined
       });
+      return true;
+    };
+
+    const maxLocal = aiResult ? 4 : 8;
+    let addedLocal = 0;
+
+    // Tier 1 (offline): Curated high-precision Vietnamese headwords ALWAYS appear at the very top!
+    if (!aiResult) {
+      for (const cand of localSearch.candidates) {
+        if (addedLocal >= maxLocal) break;
+        if (cand.matchType !== 'curated') continue;
+        if (pushLocalCand(cand)) addedLocal += 1;
+      }
+    }
+
+    // Tier 2 (offline): Live PostgreSQL Vocabulary exact hits (Admin-added/edited words surface right after curated!)
+    if (!aiResult && dbViHits.length > 0) {
+      for (const hit of dbViHits) {
+        if (hit.matchType !== 'exact') continue;
+        const v = hit.vocab;
+        if (seenHanzi.has(v.hanzi)) continue;
+        seenHanzi.add(v.hanzi);
+        const bi = bilingualDict.getByHanzi(v.hanzi);
+        rawEquivalents.push({
+          hanzi: v.hanzi,
+          traditional: bi?.traditional || resolveOfflineTraditional(v.hanzi, core) || v.hanzi,
+          pinyin: v.pinyin || safePinyin(v.hanzi),
+          hanViet: resolveOfflineHanViet(v.hanzi, core),
+          pos: v.pos || 'Từ vựng',
+          hskLevel: v.hskLevel,
+          vocabId: v.id,
+          userVocabStatus: 'new',
+          register: 'HSK 3.0 · Kho từ vựng',
+          meaningVi: v.meaning,
+          nuanceVi: v.meaning,
+          matchType: 'exact',
+          example:
+            v.exampleHanzi && v.exampleVi
+              ? {
+                  hanzi: v.exampleHanzi,
+                  pinyin: v.examplePinyin || safePinyin(v.exampleHanzi),
+                  vi: v.exampleVi,
+                  source: `HSK ${v.hskLevel}`
+                }
+              : undefined
+        });
+      }
+    }
+
+    // Tier 3: Remaining local offline equivalents
+    for (const cand of localSearch.candidates) {
+      if (addedLocal >= maxLocal) break;
+      if (seenHanzi.has(cand.entry.hanzi)) continue;
+      if (aiResult && cand.score < 95) continue;
+      if (pushLocalCand(cand)) addedLocal += 1;
     }
 
     // Hydrate user's SRS vocab status & real listening examples in parallel
@@ -1066,7 +1222,7 @@ export const dictionaryService = {
     loadDiskCacheOnce();
     const core = loadCoreDictOnce();
 
-    const q = (rawQuery || '').trim().slice(0, 48);
+    const q = sanitizeDictionaryQuery(rawQuery).slice(0, 48);
     if (!q) {
       throw Object.assign(new Error('Vui lòng nhập từ cần tra cứu.'), { status: 400 });
     }
@@ -1079,16 +1235,21 @@ export const dictionaryService = {
     }
 
     const qIsHanzi = hasHanzi(q);
-    const suggestions = await this.suggest(q, 8, 'zh-vi');
+    // Seamlessly normalize Traditional Chinese queries (e.g. 學習 -> 学习, 電腦 -> 电脑) to Simplified for 0-token offline lookup!
+    const simpQ = qIsHanzi ? bilingualDict.normalizeTraditionalToSimplified(q) : q;
+    const isTraditionalQuery = qIsHanzi && simpQ !== q;
+    const suggestions = await this.suggest(simpQ, 8, 'zh-vi');
     let exactVocab: IndexedVocab | undefined;
     if (qIsHanzi) {
-      exactVocab = byHanzi.get(q);
+      exactVocab = byHanzi.get(q) || byHanzi.get(simpQ);
     } else if (suggestions.length > 0) {
       exactVocab = byHanzi.get(suggestions[0].hanzi);
     }
 
-    const initialTargetHanzi = qIsHanzi ? q : exactVocab?.hanzi || suggestions[0]?.hanzi || '';
-    const bilingualHit = initialTargetHanzi ? bilingualDict.getByHanzi(initialTargetHanzi) : null;
+    const initialTargetHanzi = qIsHanzi ? exactVocab?.hanzi || simpQ : exactVocab?.hanzi || suggestions[0]?.hanzi || '';
+    const bilingualHit = initialTargetHanzi
+      ? bilingualDict.getByHanzi(initialTargetHanzi) || (isTraditionalQuery ? bilingualDict.getByHanzi(q) : null)
+      : null;
     const cacheKey = initialTargetHanzi || `vi:${stripAccents(q)}`;
 
     let enriched = aiCache.get(cacheKey) || null;
@@ -1145,6 +1306,8 @@ export const dictionaryService = {
       offlineSingle?.p ||
       (hasHanzi(finalWord) ? safePinyin(finalWord) : '');
     const finalTraditional =
+      (finalWord === '你' ? '你' : '') ||
+      (isTraditionalQuery ? q : '') ||
       matchedBi?.traditional ||
       (hasHanzi(finalWord) ? resolveOfflineTraditional(finalWord, core) : '') ||
       enriched?.traditional ||
@@ -1305,7 +1468,7 @@ export const dictionaryService = {
     const compoundSet = new Set(compounds.map((c) => c.hanzi));
     const seenRelated = new Set<string>([finalWord]);
     const relatedMatches =
-      qIsHanzi && finalWord === q
+      qIsHanzi && (finalWord === q || finalWord === simpQ)
         ? []
         : suggestions
             .filter((s) => {

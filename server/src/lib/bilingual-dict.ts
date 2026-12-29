@@ -20,7 +20,98 @@ export interface BilingualEntry {
 export interface CuratedViTarget {
   h: string;
   n: string;
+  p?: string;
+  t?: string;
+  d?: string[];
+  hsk?: number;
 }
+
+// High-frequency everyday Vietnamese headwords & phrases merged into the offline curated index (0 tokens, <5ms)
+const EXTRA_CURATED_VI: Record<string, CuratedViTarget[]> = {
+  'ăn cơm': [
+    { h: '吃饭', n: 'Ăn cơm, dùng bữa (cách nói thông dụng nhất hằng ngày)' },
+    { h: '用餐', n: 'Dùng bữa (trang trọng, nhà hàng/khách sạn)' }
+  ],
+  'đồng hương': [
+    { h: '老乡', n: 'Đồng hương (thân mật, rất phổ biến ở Trung Quốc)' },
+    { h: '同乡', n: 'Đồng hương (trung tính / văn viết)' }
+  ],
+  'đừng để bụng': [
+    {
+      h: '别介意',
+      t: '別介意',
+      p: 'bié jièyì',
+      d: ['đừng để bụng', 'đừng ngại', 'đừng để ý'],
+      hsk: 4,
+      n: 'Đừng để bụng, đừng ngại (khẩu ngữ phổ biến nhất)'
+    },
+    {
+      h: '别往心里去',
+      t: '別往心裡去',
+      p: 'bié wǎng xīnli qù',
+      d: ['đừng để trong lòng', 'đừng để bụng'],
+      hsk: 5,
+      n: 'Đừng để trong lòng, đừng suy nghĩ nhiều (an ủi thân mật)'
+    },
+    {
+      h: '别放在心上',
+      t: '別放在心上',
+      p: 'bié fàng zài xīnshang',
+      d: ['đừng để tâm', 'đừng để bụng'],
+      hsk: 5,
+      n: 'Đừng để tâm, đừng bận lòng'
+    }
+  ],
+  'tính tiền': [
+    { h: '买单', n: 'Tính tiền (khẩu ngữ tự nhiên ở nhà hàng, quán ăn)' },
+    { h: '结账', n: 'Thanh toán, tính tiền (lịch sự, chuẩn mực)' }
+  ],
+  'thanh toán': [
+    { h: '结账', n: 'Thanh toán hóa đơn (nhà hàng, khách sạn)' },
+    { h: '付款', n: 'Trả tiền, thanh toán (mua hàng / trực tuyến)' },
+    { h: '买单', n: 'Tính tiền (quán ăn, thân mật)' }
+  ],
+  'uống nước': [
+    { h: '喝水', t: '喝水', p: 'hē shuǐ', d: ['uống nước'], hsk: 1, n: 'Uống nước (phổ biến nhất hằng ngày)' }
+  ],
+  'đi ngủ': [
+    { h: '睡觉', n: 'Đi ngủ, ngủ' }
+  ],
+  'đi học': [
+    { h: '上学', n: 'Đi học (đến trường học)' },
+    { h: '上课', n: 'Lên lớp, vào tiết học' }
+  ],
+  'đi làm': [
+    { h: '上班', n: 'Đi làm (đến công ty / cơ quan)' },
+    { h: '工作', n: 'Làm việc, công tác' }
+  ],
+  'ngon quá': [
+    { h: '真好吃', t: '真好吃', p: 'zhēn hǎochī', d: ['ngon quá', 'thật ngon'], hsk: 1, n: 'Ngon quá! (đồ ăn, tự nhiên)' },
+    { h: '太好吃了', t: '太好吃了', p: 'tài hǎochī le', d: ['quá ngon luôn', 'ngon quá'], hsk: 1, n: 'Quá ngon luôn! (nhấn mạnh)' }
+  ],
+  'không có gì': [
+    { h: '不客气', n: 'Không có gì, đừng khách sáo (đáp lại lời cảm ơn)' },
+    { h: '没关系', n: 'Không sao đâu (đáp lại lời xin lỗi)' }
+  ],
+  'cố lên': [
+    { h: '加油', n: 'Cố lên! (động viên, cổ vũ)' }
+  ],
+  'sườn xào chua ngọt': [
+    {
+      h: '糖醋排骨',
+      t: '糖醋排骨',
+      p: 'táng cù páigǔ',
+      d: ['sườn xào chua ngọt'],
+      hsk: 0,
+      n: 'Sườn xào chua ngọt (món ăn nổi tiếng)'
+    }
+  ]
+};
+
+// Normalize quirky traditional variants in upstream dataset (e.g. 你 -> 妳 is feminine-only Taiwan variant)
+const TRADITIONAL_OVERRIDES: Record<string, string> = {
+  '你': '你'
+};
 
 export interface ViToZhCandidate {
   entry: BilingualEntry;
@@ -172,6 +263,8 @@ class BilingualDictEngine {
   private lastStatCheckAt = 0;
   private entries: BilingualEntry[] = [];
   private byHanzi = new Map<string, number>();
+  private byTraditional = new Map<string, number>();
+  private tradCharToSimp = new Map<string, string>();
   private byPinyinCompact = new Map<string, number[]>();
   private curatedAccented = new Map<string, { displayVi: string; items: CuratedViTarget[] }>();
   private curatedFlat = new Map<string, Array<{ displayVi: string; items: CuratedViTarget[] }>>();
@@ -185,6 +278,8 @@ class BilingualDictEngine {
     this.lastStatCheckAt = 0;
     this.entries = [];
     this.byHanzi.clear();
+    this.byTraditional.clear();
+    this.tradCharToSimp.clear();
     this.byPinyinCompact.clear();
     this.curatedAccented.clear();
     this.curatedFlat.clear();
@@ -226,9 +321,10 @@ class BilingualDictEngine {
       this.entries = new Array(raw.entries.length);
       for (let idx = 0; idx < raw.entries.length; idx++) {
         const [simp, tradOrEmpty, py, defs, hskLevel, freqTier, flags] = raw.entries[idx];
+        const resolvedTrad = TRADITIONAL_OVERRIDES[simp] || tradOrEmpty || simp;
         const entry: BilingualEntry = {
           hanzi: simp,
-          traditional: tradOrEmpty || simp,
+          traditional: resolvedTrad,
           pinyin: py,
           pinyinCompact: normalizeCompactPinyin(py),
           defs,
@@ -240,6 +336,22 @@ class BilingualDictEngine {
         this.entries[idx] = entry;
         if (!this.byHanzi.has(simp)) {
           this.byHanzi.set(simp, idx);
+        }
+        // Index Traditional Chinese -> Simplified entry for seamless 0-token Traditional lookup (e.g. 學習 -> 学习, 電腦 -> 电脑)
+        if (resolvedTrad && resolvedTrad !== simp) {
+          if (!this.byTraditional.has(resolvedTrad)) {
+            this.byTraditional.set(resolvedTrad, idx);
+          }
+          // Build char-level Traditional -> Simplified map from aligned pairs (entries are sorted by HSK & freq!)
+          const sChars = [...simp];
+          const tChars = [...resolvedTrad];
+          if (sChars.length === tChars.length) {
+            for (let ci = 0; ci < sChars.length; ci++) {
+              if (tChars[ci] !== sChars[ci] && !this.tradCharToSimp.has(tChars[ci])) {
+                this.tradCharToSimp.set(tChars[ci], sChars[ci]);
+              }
+            }
+          }
         }
 
         // Index compact pinyin for HSK / frequent words (fast Zh<-Pinyin suggest)
@@ -294,8 +406,40 @@ class BilingualDictEngine {
         }
       }
 
-      // Index curated Vietnamese entries
-      for (const [k, items] of Object.entries(raw.curatedVi || {})) {
+      // Index curated Vietnamese entries (base file + runtime EXTRA_CURATED_VI overrides)
+      const mergedCurated: Record<string, CuratedViTarget[]> = {
+        ...(raw.curatedVi || {}),
+        ...EXTRA_CURATED_VI
+      };
+      for (const [k, items] of Object.entries(mergedCurated)) {
+        // Synthesize missing offline entries for high-frequency multi-word curated phrases (e.g. 别介意, 喝水, 糖醋排骨)
+        for (const item of items) {
+          if (!this.byHanzi.has(item.h) && item.p) {
+            const synthIdx = this.entries.length;
+            const synthDefs = item.d && item.d.length ? item.d : [item.n];
+            const synthEntry: BilingualEntry = {
+              hanzi: item.h,
+              traditional: item.t || item.h,
+              pinyin: item.p,
+              pinyinCompact: normalizeCompactPinyin(item.p),
+              defs: synthDefs,
+              meaningText: synthDefs.slice(0, 3).join('; '),
+              hskLevel: item.hsk ?? 0,
+              freqTier: 4,
+              flags: 0
+            };
+            this.entries.push(synthEntry);
+            this.byHanzi.set(item.h, synthIdx);
+            if (synthEntry.traditional !== item.h && !this.byTraditional.has(synthEntry.traditional)) {
+              this.byTraditional.set(synthEntry.traditional, synthIdx);
+            }
+            if (synthEntry.pinyinCompact) {
+              const pArr = this.byPinyinCompact.get(synthEntry.pinyinCompact);
+              if (pArr) pArr.push(synthIdx);
+              else this.byPinyinCompact.set(synthEntry.pinyinCompact, [synthIdx]);
+            }
+          }
+        }
         const lower = k.toLowerCase().trim();
         const flat = stripViAccents(lower);
         const rec = { displayVi: lower, items };
@@ -322,16 +466,35 @@ class BilingualDictEngine {
     };
   }
 
+  normalizeTraditionalToSimplified(text: string): string {
+    this.ensureLoaded();
+    const t = (text || '').trim();
+    if (!t || !hasHanziChars(t)) return t;
+    if (this.byHanzi.has(t)) return t;
+    const exactTradIdx = this.byTraditional.get(t);
+    if (exactTradIdx !== undefined) return this.entries[exactTradIdx].hanzi;
+    return [...t].map((ch) => this.tradCharToSimp.get(ch) || ch).join('');
+  }
+
   getByHanzi(hanzi: string): BilingualEntry | null {
     this.ensureLoaded();
     const idx = this.byHanzi.get(hanzi);
-    return idx !== undefined ? this.entries[idx] : null;
+    if (idx !== undefined) return this.entries[idx];
+    const tradIdx = this.byTraditional.get(hanzi);
+    if (tradIdx !== undefined) return this.entries[tradIdx];
+    const simp = this.normalizeTraditionalToSimplified(hanzi);
+    if (simp !== hanzi) {
+      const simpIdx = this.byHanzi.get(simp);
+      if (simpIdx !== undefined) return this.entries[simpIdx];
+    }
+    return null;
   }
 
   searchHanziOrPinyin(rawQ: string, limit = 10): BilingualEntry[] {
     this.ensureLoaded();
-    const q = rawQ.trim();
-    if (!q) return [];
+    const rawTrimmed = rawQ.trim();
+    if (!rawTrimmed) return [];
+    const q = hasHanziChars(rawTrimmed) ? this.normalizeTraditionalToSimplified(rawTrimmed) : rawTrimmed;
     const results: BilingualEntry[] = [];
     const seen = new Set<string>();
 

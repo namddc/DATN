@@ -883,6 +883,7 @@ export async function lookupDictionaryWithAi(params: {
       model: env.aiModel,
       max_tokens: DICTIONARY_LOOKUP_CONFIG.maxTokens,
       temperature: DICTIONARY_LOOKUP_CONFIG.temperature,
+      response_format: { type: 'json_object' },
       ...({ enable_thinking: false, chat_template_kwargs: { enable_thinking: false } } as Record<string, unknown>),
       messages: [
         { role: 'system', content: DICTIONARY_LOOKUP_CONFIG.buildSystemPrompt() },
@@ -1018,6 +1019,7 @@ export async function lookupViToZhWithAi(params: {
       model: env.aiModel,
       max_tokens: VI_ZH_DICTIONARY_CONFIG.maxTokens,
       temperature: VI_ZH_DICTIONARY_CONFIG.temperature,
+      response_format: { type: 'json_object' },
       ...({ enable_thinking: false, chat_template_kwargs: { enable_thinking: false } } as Record<string, unknown>),
       messages: [
         { role: 'system', content: VI_ZH_DICTIONARY_CONFIG.buildSystemPrompt() },
