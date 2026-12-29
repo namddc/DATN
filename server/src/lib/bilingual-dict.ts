@@ -105,6 +105,10 @@ const EXTRA_CURATED_VI: Record<string, CuratedViTarget[]> = {
       hsk: 0,
       n: 'Sườn xào chua ngọt (món ăn nổi tiếng)'
     }
+  ],
+  'quả trứng': [
+    { h: '鸡蛋', n: 'Trứng gà (thông dụng nhất hằng ngày)' },
+    { h: '蛋', n: 'Trứng (nói chung)' }
   ]
 };
 
@@ -168,6 +172,23 @@ const PINYIN_SYLLABLES = new Set([
 const VI_STOPWORDS = new Set([
   'cua', 'va', 'hoac', 'mot', 'cac', 'nhung', 'nguoi', 'cai', 'su', 'viec', 'bi', 'duoc', 'la', 'de', 'cho', 'trong', 'tai', 'voi'
 ]);
+
+// Vietnamese noun classifiers that users freely add or omit (e.g. "quả nho" <-> "nho", "trái cam" <-> "quả cam", "con cá" <-> "cá", "chiếc xe" <-> "xe")
+const VI_CLASSIFIER_PREFIXES: Array<{ accented: string; flat: string; alts: string[] }> = [
+  { accented: 'quả', flat: 'qua', alts: ['trái'] },
+  { accented: 'trái', flat: 'trai', alts: ['quả'] },
+  { accented: 'con', flat: 'con', alts: [] },
+  { accented: 'cái', flat: 'cai', alts: ['chiếc'] },
+  { accented: 'chiếc', flat: 'chiec', alts: ['cái'] },
+  { accented: 'quyển', flat: 'quyen', alts: ['cuốn'] },
+  { accented: 'cuốn', flat: 'cuon', alts: ['quyển'] },
+  { accented: 'bông', flat: 'bong', alts: ['đóa'] },
+  { accented: 'đóa', flat: 'doa', alts: ['bông'] },
+  { accented: 'cây', flat: 'cay', alts: [] },
+  { accented: 'củ', flat: 'cu', alts: [] },
+  { accented: 'hạt', flat: 'hat', alts: [] },
+  { accented: 'màu', flat: 'mau', alts: [] }
+];
 
 export function stripViAccents(input: string): string {
   return (input || '')
@@ -728,6 +749,114 @@ class BilingualDictEngine {
         const primaryBoost = glossPos === 0 ? 10 : glossPos === 1 ? 5 : 0;
         const score = 104 + primaryBoost + this.entryQualityBonus(e);
         offer(e, score, 'exact-flat', matchedGloss.display);
+      }
+    }
+
+    // 3b. Vietnamese classifier normalization (instant 0-token match for "quả nho"->"nho", "trái cam"->"quả cam",
+    // "con cá"->"cá", "chiếc xe"->"xe", "xoài"->"quả xoài", "lê"->"quả lê", "voi"->"con voi"!)
+    const tryExactVariant = (variantAcc: string, scoreDelta: number) => {
+      const vLower = variantAcc.toLowerCase().trim();
+      const vFlat = stripViAccents(vLower);
+      if (!vFlat) return false;
+      let matched = false;
+
+      const curAcc = this.curatedAccented.get(vLower);
+      if (curAcc) {
+        hasCuratedHit = true;
+        matched = true;
+        curAcc.items.forEach((item, rank) => {
+          const idx = this.byHanzi.get(item.h);
+          if (idx !== undefined) {
+            offer(this.entries[idx], 215 + scoreDelta - rank * 5, 'curated', curAcc.displayVi, item.n);
+          }
+        });
+      } else if (!hasAccents) {
+        const curFl = this.curatedFlat.get(vFlat);
+        if (curFl && curFl.length > 0) {
+          hasCuratedHit = true;
+          matched = true;
+          curFl.forEach((group, gIdx) => {
+            group.items.forEach((item, rank) => {
+              const idx = this.byHanzi.get(item.h);
+              if (idx !== undefined) {
+                offer(this.entries[idx], 200 + scoreDelta - gIdx * 10 - rank * 5, 'curated', group.displayVi, item.n);
+              }
+            });
+          });
+        }
+      }
+
+      const accList = this.viExactAccented.get(vLower);
+      if (accList && accList.length > 0) {
+        hasExactGlossHit = true;
+        matched = true;
+        for (const idx of accList) {
+          const e = this.entries[idx];
+          const glosses = splitCleanGlosses(e.defs);
+          const glossPos = glosses.findIndex((g) => g.lower === vLower);
+          const primaryBoost = glossPos === 0 ? 12 : glossPos === 1 ? 6 : 0;
+          offer(e, 110 + scoreDelta + primaryBoost + this.entryQualityBonus(e), 'exact-accented', vLower);
+        }
+      } else if (!hasAccents) {
+        const flList = this.viExactFlat.get(vFlat);
+        if (flList && flList.length > 0) {
+          hasExactGlossHit = true;
+          matched = true;
+          for (const idx of flList) {
+            const e = this.entries[idx];
+            const glosses = splitCleanGlosses(e.defs);
+            const mg = glosses.find((g) => g.flat === vFlat);
+            if (!mg) continue;
+            const glossPos = glosses.indexOf(mg);
+            const primaryBoost = glossPos === 0 ? 10 : glossPos === 1 ? 5 : 0;
+            offer(e, 102 + scoreDelta + primaryBoost + this.entryQualityBonus(e), 'exact-flat', mg.display);
+          }
+        }
+      }
+      return matched;
+    };
+
+    if (!hasCuratedHit && !hasExactGlossHit && qTokens.length >= 2) {
+      // Case A: Query starts with a Vietnamese classifier (e.g. "quả nho", "trái cam", "con cá", "chiếc xe")
+      const rawWords = qLower.split(/\s+/);
+      const firstWord = rawWords[0];
+      const firstFlat = stripViAccents(firstWord);
+      const cls = VI_CLASSIFIER_PREFIXES.find((c) => (hasAccents ? c.accented === firstWord : c.flat === firstFlat));
+      if (cls) {
+        const bare = rawWords.slice(1).join(' ');
+        if (bare.length >= 2) {
+          // 1) Try synonym classifier first (e.g. "trái cam" -> "quả cam")
+          let hitAlt = false;
+          for (const alt of cls.alts) {
+            if (tryExactVariant(`${alt} ${bare}`, -2)) hitAlt = true;
+          }
+          // 2) Try bare noun without classifier (e.g. "quả nho" -> "nho", "quả dưa hấu" -> "dưa hấu", "con cá" -> "cá")
+          if (!hitAlt) {
+            tryExactVariant(bare, -4);
+          }
+        }
+      }
+    } else if (!hasCuratedHit && qTokens.length === 1 && qFlat.length >= 2) {
+      // Case B: Bare single noun that DB stores with a classifier (e.g. "xoài" -> "quả xoài", "lê" -> "quả lê", "voi" -> "con voi")
+      const hasDirectAccentedExact = this.viExactAccented.has(qLower);
+      if (!hasDirectAccentedExact) {
+        // Check exact accented classifier forms first ("quả " + qLower, "con " + qLower) so e.g. "voi" beats flat match "với"!
+        const fruitHits = this.viExactAccented.get(`quả ${qLower}`);
+        const animalHits = this.viExactAccented.get(`con ${qLower}`);
+        if (fruitHits && fruitHits.length > 0) {
+          hasExactGlossHit = true;
+          for (const idx of fruitHits) {
+            const e = this.entries[idx];
+            offer(e, 175 + this.entryQualityBonus(e), 'exact-accented', `quả ${qLower}`);
+          }
+        }
+        if (animalHits && animalHits.length > 0) {
+          hasExactGlossHit = true;
+          for (const idx of animalHits) {
+            const e = this.entries[idx];
+            offer(e, 175 + this.entryQualityBonus(e), 'exact-accented', `con ${qLower}`);
+          }
+        }
       }
     }
 

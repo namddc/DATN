@@ -26,7 +26,7 @@ import {
 import { DictionaryStrokeWidget, StrokeStepStrip } from '../components/DictionaryStrokeWidget';
 import { Layout } from '../components/Layout';
 import { useApp } from '../context/AppContext';
-import { apiFetch } from '../lib/api';
+import { apiFetch, getCachedApi, invalidateApiCache, setCachedApi } from '../lib/api';
 import { speakChinese } from '../lib/speech';
 
 interface SenseDef {
@@ -282,15 +282,8 @@ export function DictionaryPage() {
       const dirPart = effectiveDir !== 'auto' ? `&dir=${encodeURIComponent(effectiveDir)}` : '';
       navigate(`/dictionary?q=${encodeURIComponent(q)}${dirPart}`, { replace: false });
     }
-    setLoading(true);
-    setEnriching(false);
-    setSelectedCharIdx(0);
-    setViPreviewCharIdx(0);
-    try {
-      const res = await apiFetch<BidirectionalLookupResponse>(
-        `/dictionary/lookup?q=${encodeURIComponent(q)}&dir=${encodeURIComponent(effectiveDir)}`
-      );
-      if (seq !== lookupSeqRef.current) return;
+    const lookupPath = `/dictionary/lookup?q=${encodeURIComponent(q)}&dir=${encodeURIComponent(effectiveDir)}`;
+    const applyResponse = (res: BidirectionalLookupResponse) => {
       const resDir: DictDirection = res.direction || (res.viZh ? 'vi-zh' : 'zh-vi');
       setResolvedDirection(resDir);
       if (resDir === 'vi-zh' && res.viZh) {
@@ -302,6 +295,24 @@ export function DictionaryPage() {
         setViZh(null);
         setHistory(saveHistory(res.entry.word, 'zh-vi'));
       }
+    };
+
+    const cachedRes = getCachedApi<BidirectionalLookupResponse>(lookupPath);
+    setEnriching(false);
+    setSelectedCharIdx(0);
+    setViPreviewCharIdx(0);
+    if (cachedRes) {
+      applyResponse(cachedRes);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await apiFetch<BidirectionalLookupResponse>(lookupPath);
+      if (seq !== lookupSeqRef.current) return;
+      setCachedApi(lookupPath, res);
+      applyResponse(res);
     } catch (err: any) {
       if (seq === lookupSeqRef.current) {
         notify(err.message || 'Không thể tra cứu từ này, vui lòng thử lại.', 'warn');
@@ -332,6 +343,8 @@ export function DictionaryPage() {
         );
         if (seq === lookupSeqRef.current && res.viZh) {
           setViZh(res.viZh);
+          setCachedApi(`/dictionary/lookup?q=${encodeURIComponent(viZh.query)}&dir=auto`, res);
+          setCachedApi(`/dictionary/lookup?q=${encodeURIComponent(viZh.query)}&dir=vi-zh`, res);
           notify(`Đã phân biệt ngữ cảnh & bổ sung ví dụ AI cho "${res.viZh.query}"!`, 'ai');
         }
       } catch (err: any) {
@@ -349,6 +362,8 @@ export function DictionaryPage() {
       );
       if (seq === lookupSeqRef.current && res.entry) {
         setEntry(res.entry);
+        setCachedApi(`/dictionary/lookup?q=${encodeURIComponent(entry.word)}&dir=auto`, res);
+        setCachedApi(`/dictionary/lookup?q=${encodeURIComponent(entry.word)}&dir=zh-vi`, res);
         notify(`Đã mở rộng đồng/trái nghĩa & phân tích sâu cho "${res.entry.word}"!`, 'ai');
       }
     } catch (err: any) {
@@ -412,6 +427,7 @@ export function DictionaryPage() {
             }
           : prev
       );
+      invalidateApiCache(['/dictionary/lookup'], false);
       notify(
         nextStatus === 'mastered'
           ? `Đã đánh dấu "${wordLabel}" là Đã thuộc!`

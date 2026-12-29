@@ -193,9 +193,34 @@ interface HanVietDictFile {
 }
 
 let vocabIndex: IndexedVocab[] = [];
+let vocabByHanzi = new Map<string, IndexedVocab>();
 let vocabPinyinSet = new Set<string>();
 let vocabIndexLoadedAt = 0;
 const INDEX_TTL_MS = 10 * 60 * 1000;
+
+interface CachedListeningRow {
+  audioText: string;
+  pinyin: string;
+  translation: string;
+  hskLevel: number;
+}
+
+interface CachedGrammarRow {
+  id: number;
+  hskLevel: number;
+  title: string;
+  titleLower: string;
+  formula: string;
+  formulaLower: string;
+  summary: string;
+  examplesJson: unknown;
+}
+
+let listeningCache: CachedListeningRow[] = [];
+let listeningLoadedAt = 0;
+
+let grammarCache: CachedGrammarRow[] = [];
+let grammarLoadedAt = 0;
 
 let coreDict: CoreHanziDictFile | null = null;
 let coreDictLoaded = false;
@@ -496,9 +521,68 @@ async function ensureVocabIndex(): Promise<IndexedVocab[]> {
     meaningFlat: stripAccents(r.meaning),
     glosses: splitCleanGlosses([r.meaning])
   }));
+  const map = new Map<string, IndexedVocab>();
+  for (const v of vocabIndex) {
+    if (!map.has(v.hanzi)) map.set(v.hanzi, v);
+  }
+  vocabByHanzi = map;
   vocabPinyinSet = new Set(vocabIndex.map((v) => v.pinyinCompact).filter(Boolean));
   vocabIndexLoadedAt = Date.now();
   return vocabIndex;
+}
+
+async function ensureListeningCache(): Promise<CachedListeningRow[]> {
+  if (listeningCache.length > 0 && Date.now() - listeningLoadedAt < INDEX_TTL_MS) {
+    return listeningCache;
+  }
+  listeningCache = await prisma.listeningExercise.findMany({
+    orderBy: { hskLevel: 'asc' },
+    select: { audioText: true, pinyin: true, translation: true, hskLevel: true }
+  });
+  listeningLoadedAt = Date.now();
+  return listeningCache;
+}
+
+async function ensureGrammarCache(): Promise<CachedGrammarRow[]> {
+  if (grammarCache.length > 0 && Date.now() - grammarLoadedAt < INDEX_TTL_MS) {
+    return grammarCache;
+  }
+  const rows = await prisma.grammarLesson.findMany({
+    orderBy: [{ hskLevel: 'asc' }, { id: 'asc' }],
+    select: { id: true, hskLevel: true, title: true, formula: true, summary: true, examplesJson: true }
+  });
+  grammarCache = rows.map((g) => ({
+    ...g,
+    titleLower: (g.title || '').toLowerCase(),
+    formulaLower: (g.formula || '').toLowerCase()
+  }));
+  grammarLoadedAt = Date.now();
+  return grammarCache;
+}
+
+function matchListeningFromCache(rows: CachedListeningRow[], terms: string[], take: number): CachedListeningRow[] {
+  if (!terms.length || !rows.length) return [];
+  const out: CachedListeningRow[] = [];
+  for (const r of rows) {
+    if (terms.some((t) => r.audioText.includes(t))) {
+      out.push(r);
+      if (out.length >= take) break;
+    }
+  }
+  return out;
+}
+
+function matchGrammarsFromCache(rows: CachedGrammarRow[], terms: string[], take: number): CachedGrammarRow[] {
+  if (!terms.length || !rows.length) return [];
+  const lowerTerms = terms.map((t) => t.toLowerCase());
+  const out: CachedGrammarRow[] = [];
+  for (const g of rows) {
+    if (lowerTerms.some((t) => g.titleLower.includes(t) || g.formulaLower.includes(t))) {
+      out.push(g);
+      if (out.length >= take) break;
+    }
+  }
+  return out;
 }
 
 /**
@@ -777,11 +861,7 @@ export const dictionaryService = {
     const index = await ensureVocabIndex();
     const detectedDirection = bilingualDict.detectDirection(q, dir, vocabPinyinSet);
     const maxItems = Math.min(20, Math.max(1, limit));
-
-    const byHanzi = new Map<string, IndexedVocab>();
-    for (const v of index) {
-      if (!byHanzi.has(v.hanzi)) byHanzi.set(v.hanzi, v);
-    }
+    const byHanzi = vocabByHanzi;
 
     if (detectedDirection === 'vi-zh') {
       const dbViHits = searchDbVocabViToZh(index, q, maxItems);
@@ -987,10 +1067,7 @@ export const dictionaryService = {
     telemetry.viZhLookups += 1;
 
     const index = await ensureVocabIndex();
-    const byHanzi = new Map<string, IndexedVocab>();
-    for (const v of index) {
-      if (!byHanzi.has(v.hanzi)) byHanzi.set(v.hanzi, v);
-    }
+    const byHanzi = vocabByHanzi;
 
     const qLower = q.toLowerCase().replace(/\s+/g, ' ');
     const qFlat = stripAccents(qLower);
@@ -1216,22 +1293,16 @@ export const dictionaryService = {
       .map((e) => e.hanzi)
       .filter((h) => hasHanzi(h) && h.length <= 6);
 
-    const [progressRows, listeningRows] = await Promise.all([
+    const [progressRows, allListeningRows] = await Promise.all([
       userId && vocabIds.length > 0
         ? prisma.userVocabProgress.findMany({
             where: { userId, vocabId: { in: vocabIds } },
             select: { vocabId: true, status: true }
           })
         : Promise.resolve([]),
-      topHanziTerms.length > 0
-        ? prisma.listeningExercise.findMany({
-            where: { OR: topHanziTerms.map((h) => ({ audioText: { contains: h } })) },
-            orderBy: { hskLevel: 'asc' },
-            take: 5,
-            select: { audioText: true, pinyin: true, translation: true, hskLevel: true }
-          })
-        : Promise.resolve([])
+      topHanziTerms.length > 0 ? ensureListeningCache() : Promise.resolve([])
     ]);
+    const listeningRows = matchListeningFromCache(allListeningRows, topHanziTerms, 5);
 
     const statusByVocabId = new Map(progressRows.map((p) => [p.vocabId, p.status]));
     for (const eq of rawEquivalents) {
@@ -1323,10 +1394,7 @@ export const dictionaryService = {
 
     telemetry.totalLookups += 1;
     const index = await ensureVocabIndex();
-    const byHanzi = new Map<string, IndexedVocab>();
-    for (const v of index) {
-      if (!byHanzi.has(v.hanzi)) byHanzi.set(v.hanzi, v);
-    }
+    const byHanzi = vocabByHanzi;
 
     const qIsHanzi = hasHanzi(q);
     // Seamlessly normalize Traditional Chinese queries (e.g. 學習 -> 学习, 電腦 -> 电脑) to Simplified for 0-token offline lookup!
@@ -1413,34 +1481,18 @@ export const dictionaryService = {
     const hanziChars = extractUniqueHanzi(finalWord);
     const grammarTerms = Array.from(new Set([finalWord, ...hanziChars.slice(0, 2)])).filter(Boolean);
 
-    const [userProgress, grammarRows, listeningRows] = await Promise.all([
+    const [userProgress, allGrammarRows, allListeningRows] = await Promise.all([
       userId && matchedVocab
         ? prisma.userVocabProgress.findUnique({
             where: { userId_vocabId: { userId, vocabId: matchedVocab.id } },
             select: { status: true }
           })
         : Promise.resolve(null),
-      grammarTerms.length > 0
-        ? prisma.grammarLesson.findMany({
-            where: {
-              OR: grammarTerms.flatMap((t) => [
-                { title: { contains: t, mode: 'insensitive' } },
-                { formula: { contains: t, mode: 'insensitive' } }
-              ])
-            },
-            orderBy: [{ hskLevel: 'asc' }, { id: 'asc' }],
-            take: 6
-          })
-        : Promise.resolve([]),
-      hasHanzi(finalWord)
-        ? prisma.listeningExercise.findMany({
-            where: { audioText: { contains: finalWord } },
-            orderBy: { hskLevel: 'asc' },
-            take: 4,
-            select: { audioText: true, pinyin: true, translation: true, hskLevel: true }
-          })
-        : Promise.resolve([])
+      grammarTerms.length > 0 ? ensureGrammarCache() : Promise.resolve([]),
+      hasHanzi(finalWord) ? ensureListeningCache() : Promise.resolve([])
     ]);
+    const grammarRows = matchGrammarsFromCache(allGrammarRows, grammarTerms, 6);
+    const listeningRows = hasHanzi(finalWord) ? matchListeningFromCache(allListeningRows, [finalWord], 4) : [];
 
     // Compound words from 3,654 HSK 3.0 DB containing the word (or its key characters)
     const compoundCandidates: IndexedVocab[] = [];
@@ -1691,10 +1743,7 @@ export const dictionaryService = {
     }
 
     const index = await ensureVocabIndex();
-    const byHanzi = new Map<string, IndexedVocab>();
-    for (const v of index) {
-      if (!byHanzi.has(v.hanzi)) byHanzi.set(v.hanzi, v);
-    }
+    const byHanzi = vocabByHanzi;
 
     const candidates = rawCandidates.map((ch) => {
       const hit = byHanzi.get(ch);
@@ -1717,8 +1766,13 @@ export const dictionaryService = {
     clearAllCaches?: boolean;
   }) {
     vocabIndex = [];
+    vocabByHanzi = new Map<string, IndexedVocab>();
     vocabPinyinSet = new Set<string>();
     vocabIndexLoadedAt = 0;
+    listeningCache = [];
+    listeningLoadedAt = 0;
+    grammarCache = [];
+    grammarLoadedAt = 0;
 
     if (!affected) return;
     loadDiskCacheOnce();
