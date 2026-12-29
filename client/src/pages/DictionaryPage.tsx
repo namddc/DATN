@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowLeftRight,
-  ArrowRight,
   BookOpen,
   BookmarkCheck,
   BookmarkPlus,
@@ -260,12 +259,13 @@ export function DictionaryPage() {
     }
   }, [voiceGender]);
   const lookupSeqRef = useRef(0);
+  const lastProgrammaticUrlRef = useRef<string | null>(null);
 
   const performLookup = async (
     rawQ: string,
     syncUrl = true,
     dirOverride?: DictDirectionParam,
-    opts?: { preserveBackVi?: boolean }
+    opts?: { preserveBackVi?: boolean; targetTab?: DictTab; scrollToTop?: boolean }
   ) => {
     const q = rawQ.trim();
     if (!q) return;
@@ -275,7 +275,12 @@ export function DictionaryPage() {
     if (!opts?.preserveBackVi) {
       setBackViQuery(null);
     }
+    setTab(opts?.targetTab ?? 'word');
+    if (opts?.scrollToTop !== false && typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
     if (syncUrl) {
+      lastProgrammaticUrlRef.current = `${effectiveDir}:${q}`;
       const dirPart = effectiveDir !== 'auto' ? `&dir=${encodeURIComponent(effectiveDir)}` : '';
       navigate(`/dictionary?q=${encodeURIComponent(q)}${dirPart}`, { replace: false });
     }
@@ -312,7 +317,11 @@ export function DictionaryPage() {
   const handleOpenHanziFromVi = (hanzi: string) => {
     const prevVi = viZh?.query || null;
     setBackViQuery(prevVi);
-    void performLookup(hanzi, true, 'zh-vi', { preserveBackVi: true });
+    void performLookup(hanzi, true, 'zh-vi', {
+      preserveBackVi: true,
+      targetTab: 'hanzi',
+      scrollToTop: true
+    });
   };
 
   const handleEnrichAi = async () => {
@@ -354,10 +363,16 @@ export function DictionaryPage() {
 
   useEffect(() => {
     if (!urlQuery) {
+      lastProgrammaticUrlRef.current = null;
       setEntry(null);
       setViZh(null);
       setQueryInput('');
       setBackViQuery(null);
+      return;
+    }
+    const urlKey = `${urlDir}:${urlQuery}`;
+    if (lastProgrammaticUrlRef.current === urlKey) {
+      lastProgrammaticUrlRef.current = null;
       return;
     }
     const alreadyShowingZh =
@@ -365,7 +380,7 @@ export function DictionaryPage() {
     const alreadyShowingVi =
       viZh && viZh.query === urlQuery && (urlDir === 'auto' || urlDir === 'vi-zh');
     if (!alreadyShowingZh && !alreadyShowingVi) {
-      void performLookup(urlQuery, false, urlDir);
+      void performLookup(urlQuery, false, urlDir, { scrollToTop: false });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlQuery, urlDir]);
@@ -641,12 +656,12 @@ export function DictionaryPage() {
                 </div>
               ) : (
                 <div className="space-y-3.5">
-                  <div className="flex items-center justify-between px-1">
+                  <div className="flex items-center justify-between gap-2 px-1">
                     <h3 className="text-xs sm:text-sm font-extrabold text-ink">
                       Các cách diễn đạt tiếng Trung ({viZh.equivalents.length})
                     </h3>
-                    <span className="text-[11px] font-semibold text-muted">
-                      Bấm vào chữ Hán để xem chiết tự, nét viết &amp; ngữ pháp
+                    <span className="text-[11px] font-semibold text-muted hidden sm:inline">
+                      Bấm vào chữ Hán hoặc nút Chiết tự để xem nét viết &amp; bộ thủ
                     </span>
                   </div>
 
@@ -754,6 +769,14 @@ export function DictionaryPage() {
                             )}
                             {copiedWord === eq.hanzi ? 'Đã chép' : 'Chép'}
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenHanziFromVi(eq.hanzi)}
+                            title={`Xem chiết tự & thứ tự nét viết của ${eq.hanzi}`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-xuan border border-black/10 text-[11px] font-bold text-ink hover:border-seal hover:text-seal transition"
+                          >
+                            <Grid className="w-3.5 h-3.5" /> Chiết tự
+                          </button>
                           {eq.vocabId && (
                             <button
                               type="button"
@@ -819,17 +842,6 @@ export function DictionaryPage() {
                             </button>
                           </div>
                         )}
-
-                        <div className="pt-1 flex justify-end">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenHanziFromVi(eq.hanzi)}
-                            className="inline-flex items-center gap-1 text-xs font-extrabold text-seal hover:underline"
-                          >
-                            Xem chiết tự, nét viết &amp; ngữ pháp của <span className="font-han">{eq.hanzi}</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
                       </div>
                     </div>
                   ))}
