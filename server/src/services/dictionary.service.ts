@@ -1,6 +1,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import zlib from 'zlib';
 import { pinyin as toPinyin } from 'pinyin-pro';
 import {
   AiDictionaryEnrichment,
@@ -180,7 +181,16 @@ const VI_ZH_CACHE_FILE = IS_VERCEL
   ? path.join(os.tmpdir(), 'hanyuai-vi-zh-cache.json')
   : SEED_VI_ZH_CACHE_FILE;
 const CORE_DICT_FILE = resolveServerDataFile('hanzi-core-dict.json');
+const HANVIET_DICT_FILE = resolveServerDataFile('hanviet-dict.json.gz');
 const MAX_CACHE_ENTRIES = 1200;
+
+interface HanVietDictFile {
+  version: number;
+  hvCount: number;
+  s2tCount: number;
+  hv: Record<string, string>;
+  s2t: Record<string, string>;
+}
 
 let vocabIndex: IndexedVocab[] = [];
 let vocabPinyinSet = new Set<string>();
@@ -189,6 +199,9 @@ const INDEX_TTL_MS = 10 * 60 * 1000;
 
 let coreDict: CoreHanziDictFile | null = null;
 let coreDictLoaded = false;
+
+let hanVietDict: HanVietDictFile | null = null;
+let hanVietDictLoaded = false;
 
 const aiCache = new Map<string, AiDictionaryEnrichment>();
 let cacheLoaded = false;
@@ -338,6 +351,20 @@ function loadCoreDictOnce(): CoreHanziDictFile | null {
     console.warn('[Dictionary] Failed to load hanzi-core-dict.json:', err);
   }
   return coreDict;
+}
+
+function loadHanVietDictOnce(): HanVietDictFile | null {
+  if (hanVietDictLoaded) return hanVietDict;
+  hanVietDictLoaded = true;
+  try {
+    if (fs.existsSync(HANVIET_DICT_FILE)) {
+      const gz = fs.readFileSync(HANVIET_DICT_FILE);
+      hanVietDict = JSON.parse(zlib.gunzipSync(gz).toString('utf8')) as HanVietDictFile;
+    }
+  } catch (err) {
+    console.warn('[Dictionary] Failed to load hanviet-dict.json.gz:', err);
+  }
+  return hanVietDict;
 }
 
 function loadDiskCacheOnce() {
@@ -585,22 +612,81 @@ function safePinyin(hanzi: string): string {
   }
 }
 
-function resolveOfflineTraditional(word: string, core: CoreHanziDictFile | null): string {
+function sanitizeTraditionalVariant(trad: string | undefined, simp: string): string {
+  if (!trad) return simp;
+  // Never allow slash-separated variants like "很高興見到妳/你" or feminine-only Taiwan "妳" for standard "你"
+  let cleaned = trad.trim();
+  if (cleaned.includes('/')) {
+    cleaned = cleaned.replace(/妳\/你|你\/妳/g, '你').split('/')[0].trim();
+  }
+  if (simp.includes('你') && !simp.includes('妳')) {
+    cleaned = cleaned.replace(/妳/g, '你');
+  }
+  return cleaned || simp;
+}
+
+function resolveOfflineTraditional(
+  word: string,
+  core: CoreHanziDictFile | null,
+  biHit?: BilingualEntry | null
+): string {
   if (!word) return word;
   if (word === '你') return '你';
-  if (!core) return word;
-  if (core.phraseTrad[word]) return core.phraseTrad[word];
-  return [...word].map((ch) => (ch === '你' ? '你' : core.chars[ch]?.t || ch)).join('');
+  if (biHit?.traditional && !biHit.traditional.includes('/')) {
+    return sanitizeTraditionalVariant(biHit.traditional, word);
+  }
+  if (core?.phraseTrad[word]) {
+    return sanitizeTraditionalVariant(core.phraseTrad[word], word);
+  }
+  const hvDict = loadHanVietDictOnce();
+  const converted = [...word]
+    .map((ch) => {
+      if (ch === '你') return '你';
+      return core?.chars[ch]?.t || hvDict?.s2t[ch] || ch;
+    })
+    .join('');
+  return sanitizeTraditionalVariant(converted, word);
+}
+
+function resolveOfflineHanVietDetailed(
+  word: string,
+  core: CoreHanziDictFile | null
+): { text: string; complete: boolean } {
+  if (!word) return { text: '', complete: false };
+  const hanziOnly = word.match(/[\u4e00-\u9fff]/g) || [];
+  if (!hanziOnly.length) return { text: '', complete: false };
+  const hvDict = loadHanVietDictOnce();
+  const parts = hanziOnly
+    .map((ch) => hvDict?.hv[ch] || core?.chars[ch]?.hv || EXTRA_HAN_VIET[ch] || '')
+    .filter(Boolean);
+  return {
+    text: parts.join(' '),
+    complete: parts.length === hanziOnly.length
+  };
 }
 
 function resolveOfflineHanViet(word: string, core: CoreHanziDictFile | null): string {
-  if (!word) return '';
-  const hanziOnly = word.match(/[\u4e00-\u9fff]/g) || [];
-  if (!hanziOnly.length) return '';
-  const parts = hanziOnly
-    .map((ch) => core?.chars[ch]?.hv || EXTRA_HAN_VIET[ch] || '')
-    .filter(Boolean);
-  return parts.join(' ');
+  return resolveOfflineHanVietDetailed(word, core).text;
+}
+
+// Guard against LLM fabricating pure-Vietnamese translations inside the Hán-Việt field (e.g. "RẤT" instead of "NGẬN")
+const NON_HAN_VIET_PROSE_RE = /\b(RẤT|KHÔNG|CỦA|ĐƯỢC|NHỮNG|NHƯNG|CŨNG|VẬY|RỒI|LẮM|QUÁ)\b|[/()]/;
+
+function chooseReliableHanViet(
+  word: string,
+  aiHanViet: string | undefined,
+  core: CoreHanziDictFile | null
+): string {
+  const det = resolveOfflineHanVietDetailed(word, core);
+  // Deterministic dictionary (13,546 chars, 100% HSK 1-9) ALWAYS takes priority when complete!
+  if (det.complete && det.text) return det.text;
+  const aiClean = (aiHanViet || '').trim().toUpperCase();
+  if (aiClean && !NON_HAN_VIET_PROSE_RE.test(aiClean)) {
+    const hanziCount = (word.match(/[\u4e00-\u9fff]/g) || []).length;
+    const aiSyllables = aiClean.split(/\s+/).filter(Boolean).length;
+    if (aiSyllables === hanziCount) return aiClean;
+  }
+  return det.text || (aiClean && !NON_HAN_VIET_PROSE_RE.test(aiClean) ? aiClean : '');
 }
 
 function buildOfflineSenses(v: IndexedVocab): DictionarySenseGroup[] {
@@ -661,11 +747,12 @@ function buildCharacterBreakdowns(
     const offline = core?.chars[ch];
     const dbChar = idxMap.get(ch);
 
+    const detHv = resolveOfflineHanViet(ch, core);
     return {
       char: ch,
-      traditional: ch === '你' ? '你' : offline?.t || ai?.traditional || ch,
+      traditional: resolveOfflineTraditional(ch, core),
       pinyin: ai?.pinyin || offline?.p || dbChar?.pinyin || safePinyin(ch),
-      hanViet: (ai?.hanViet || offline?.hv || EXTRA_HAN_VIET[ch] || '').toUpperCase(),
+      hanViet: (detHv || ai?.hanViet || '').toUpperCase(),
       radical: offline?.r || ai?.radical || '',
       radicalMeaning: offline?.rm || ai?.radicalMeaning || '',
       structure: offline?.st || ai?.structure || '',
@@ -987,15 +1074,22 @@ export const dictionaryService = {
 
     if (aiResult) {
       for (const eq of aiResult.equivalents) {
-        if (!eq.hanzi || seenHanzi.has(eq.hanzi)) continue;
-        seenHanzi.add(eq.hanzi);
-        const db = byHanzi.get(eq.hanzi);
-        const bi = bilingualDict.getByHanzi(eq.hanzi);
+        if (!eq.hanzi) continue;
+        // Guarantee 100% Simplified Chinese consistency even if LLM emits any Traditional character
+        const simpHanzi = hasHanzi(eq.hanzi)
+          ? bilingualDict.normalizeTraditionalToSimplified(eq.hanzi)
+          : eq.hanzi;
+        if (seenHanzi.has(simpHanzi)) continue;
+        seenHanzi.add(simpHanzi);
+        const db = byHanzi.get(simpHanzi);
+        const bi = bilingualDict.getByHanzi(simpHanzi);
+        const deterministicTrad = resolveOfflineTraditional(simpHanzi, core, bi);
+        const reliableHanViet = chooseReliableHanViet(simpHanzi, eq.hanViet, core);
         rawEquivalents.push({
-          hanzi: eq.hanzi,
-          traditional: eq.traditional || bi?.traditional || resolveOfflineTraditional(eq.hanzi, core) || eq.hanzi,
-          pinyin: eq.pinyin || db?.pinyin || bi?.pinyin || safePinyin(eq.hanzi),
-          hanViet: eq.hanViet || resolveOfflineHanViet(eq.hanzi, core),
+          hanzi: simpHanzi,
+          traditional: deterministicTrad || sanitizeTraditionalVariant(eq.traditional, simpHanzi),
+          pinyin: eq.pinyin || db?.pinyin || bi?.pinyin || safePinyin(simpHanzi),
+          hanViet: reliableHanViet,
           pos: eq.pos || db?.pos || 'Từ vựng',
           hskLevel: db?.hskLevel ?? (bi?.hskLevel || null),
           vocabId: db?.id ?? null,
@@ -1308,12 +1402,12 @@ export const dictionaryService = {
     const finalTraditional =
       (finalWord === '你' ? '你' : '') ||
       (isTraditionalQuery ? q : '') ||
-      matchedBi?.traditional ||
-      (hasHanzi(finalWord) ? resolveOfflineTraditional(finalWord, core) : '') ||
-      enriched?.traditional ||
+      (hasHanzi(finalWord) ? resolveOfflineTraditional(finalWord, core, matchedBi) : '') ||
+      sanitizeTraditionalVariant(enriched?.traditional, finalWord) ||
       finalWord;
-    const finalHanViet =
-      enriched?.hanViet || (hasHanzi(finalWord) ? resolveOfflineHanViet(finalWord, core) : '');
+    const finalHanViet = hasHanzi(finalWord)
+      ? chooseReliableHanViet(finalWord, enriched?.hanViet, core)
+      : enriched?.hanViet || '';
 
     // Fetch user's SRS vocab status, matching Grammar lessons, and real DB examples in parallel
     const hanziChars = extractUniqueHanzi(finalWord);

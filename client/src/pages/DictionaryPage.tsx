@@ -659,34 +659,40 @@ export function DictionaryPage() {
                     >
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                         <div className="space-y-2 min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex items-start gap-2.5">
                             <span
-                              className={`w-6 h-6 rounded-full text-[11px] font-extrabold flex items-center justify-center shrink-0 tabular-nums ${
+                              className={`w-6 h-6 mt-1.5 rounded-full text-[11px] font-extrabold flex items-center justify-center shrink-0 tabular-nums ${
                                 idx === 0 ? 'bg-celadon text-white' : 'bg-lacquer text-white'
                               }`}
                             >
                               {idx + 1}
                             </span>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenHanziFromVi(eq.hanzi)}
-                              className="font-serifhan text-3xl sm:text-4xl font-bold text-ink hover:text-seal transition tracking-wide text-left"
-                            >
-                              {eq.hanzi}
-                            </button>
-                            {eq.traditional && eq.traditional !== eq.hanzi && (
-                              <span className="px-2 py-0.5 rounded-lg bg-xuan border border-black/10 text-[11px] text-muted">
-                                Phồn: <b className="font-serifhan text-sm text-ink">{eq.traditional}</b>
-                              </span>
-                            )}
+                            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 min-w-0">
+                              <button
+                                type="button"
+                                lang="zh-CN"
+                                onClick={() => handleOpenHanziFromVi(eq.hanzi)}
+                                className="font-serifhan text-3xl sm:text-4xl font-bold text-ink hover:text-seal transition tracking-wide text-left"
+                              >
+                                {eq.hanzi}
+                              </button>
+                              {eq.traditional && eq.traditional !== eq.hanzi && (
+                                <span className="px-2 py-0.5 rounded-lg bg-xuan border border-black/10 text-[11px] text-muted">
+                                  Phồn:{' '}
+                                  <b lang="zh-Hant" className="font-serifhan text-sm text-ink">
+                                    {eq.traditional}
+                                  </b>
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 pl-8">
                             {idx === 0 && (
                               <span className="px-2.5 py-0.5 rounded-full bg-gold-soft gold-hairline text-gold text-[10px] font-extrabold">
                                 Phổ biến nhất
                               </span>
                             )}
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-2 pl-8">
                             {eq.pinyin && (
                               <span className="font-pinyin text-sm sm:text-base font-bold text-celadon">
                                 [{eq.pinyin}]
@@ -1035,12 +1041,15 @@ export function DictionaryPage() {
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b border-black/5">
                         <div className="space-y-2.5 min-w-0">
                           <div className="flex flex-wrap items-baseline gap-3">
-                            <h2 className="font-serifhan text-4xl sm:text-5xl font-bold text-ink tracking-wide">
+                            <h2 lang="zh-CN" className="font-serifhan text-4xl sm:text-5xl font-bold text-ink tracking-wide">
                               {entry.word}
                             </h2>
                             {entry.traditional && entry.traditional !== entry.word && (
                               <span className="px-2.5 py-1 rounded-xl bg-xuan border border-black/10 text-xs font-semibold text-muted">
-                                Phồn thể: <b className="font-serifhan text-base text-ink ml-0.5">{entry.traditional}</b>
+                                Phồn thể:{' '}
+                                <b lang="zh-Hant" className="font-serifhan text-base text-ink ml-0.5">
+                                  {entry.traditional}
+                                </b>
                               </span>
                             )}
                           </div>

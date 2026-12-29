@@ -51,7 +51,7 @@
 
 .font-han,
 .font-serifhan {
-  font-family: "Be Vietnam Pro", "Noto Sans SC", sans-serif;
+  font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", "Be Vietnam Pro", sans-serif;
   text-rendering: optimizeLegibility;
 }
 

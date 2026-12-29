@@ -212,7 +212,7 @@ export const DICTIONARY_LOOKUP_CONFIG = {
     `Bạn là từ điển Trung–Việt chuẩn học thuật (phong cách Hanzii, chuẩn HSK 3.0). Trả lời NGẮN GỌN, CHÍNH XÁC, KHÔNG giải thích thừa.\n` +
     `CHỈ trả về JSON thuần hợp lệ, không markdown:\n` +
     `{"word":"你好","traditional":"你好","pinyin":"nǐ hǎo","hanViet":"NHĨ HẢO","wordType":"Thán từ","popularity":"Rất phổ biến","summaryVi":"Xin chào","senses":[{"pos":"Thán từ","definitions":[{"meaningVi":"Xin chào, chào bạn","exampleHanzi":"你好，很高兴认识你！","examplePinyin":"Nǐ hǎo, hěn gāoxìng rènshi nǐ!","exampleVi":"Xin chào, rất vui được làm quen!"}]}],"synonyms":["您好"],"antonyms":["再见"],"collocations":[{"hanzi":"你好吗","pinyin":"nǐ hǎo ma","meaningVi":"Bạn khỏe không"}],"usageNote":"Lưu ý ngắn ≤25 từ cho người Việt.","characters":[{"char":"你","traditional":"你","pinyin":"nǐ","hanViet":"NHĨ","radical":"亻","radicalMeaning":"Nhân đứng (người)","structure":"Trái–Phải (⿰)","components":["亻 (người)","尔 (nhĩ)"],"meaningVi":"Bạn, ngươi","mnemonic":"Mẹo nhớ ngắn ≤22 từ."}],"examples":[{"hanzi":"你好，请问图书馆怎么走？","pinyin":"Nǐ hǎo, qǐngwèn túshūguǎn zěnme zǒu?","vi":"Xin chào, cho hỏi thư viện đi đường nào?"}]}\n` +
-    `Quy tắc: "hanViet" viết HOA; "characters" liệt kê tối đa 4 chữ Hán khác nhau trong "word"; "senses" 1-2 nhóm, mỗi nhóm 1-2 nghĩa; "collocations" tối đa 3 cụm; "examples" 2 câu chuẩn Pinyin.`
+    `Quy tắc: "hanViet" viết HOA và BẮT BUỘC là âm Hán-Việt chuẩn từng chữ (vd 很=NGẬN, TUYỆT ĐỐI KHÔNG dịch nghĩa thuần Việt như "RẤT"); "traditional" chỉ ghi 1 dạng Phồn thể chuẩn duy nhất (không viết "妳/你", giữ nguyên "你"); "characters" liệt kê tối đa 4 chữ Hán khác nhau trong "word"; "senses" 1-2 nhóm, mỗi nhóm 1-2 nghĩa; "collocations" tối đa 3 cụm; "examples" 2 câu chuẩn Pinyin.`
 };
 
 export const VI_ZH_DICTIONARY_CONFIG = {
@@ -222,7 +222,7 @@ export const VI_ZH_DICTIONARY_CONFIG = {
     `Bạn là từ điển Việt–Trung chuẩn học thuật & giao tiếp hiện đại (chuẩn HSK 3.0 cho người Việt). Trả lời NGẮN GỌN, TỰ NHIÊN như người bản xứ, KHÔNG giải thích thừa.\n` +
     `CHỈ trả về JSON thuần hợp lệ, không markdown:\n` +
     `{"queryType":"word|phrase|idiom|sentence","summaryVi":"Tóm tắt ngắn ≤22 từ về sắc thái/cách dịch","usageNote":"Lưu ý ngắn ≤32 từ giúp người Việt chọn đúng từ theo ngữ cảnh","equivalents":[{"hanzi":"堵车","traditional":"堵車","pinyin":"dǔ chē","hanViet":"ĐỔ XA","pos":"Động từ","register":"Khẩu ngữ","nuanceVi":"Tắc đường, kẹt xe thông dụng nhất hằng ngày","exampleHanzi":"今天早上路上有点堵车。","examplePinyin":"Jīntiān zǎoshang lùshang yǒudiǎn dǔchē.","exampleVi":"Sáng nay trên đường hơi tắc đường."}]}\n` +
-    `Quy tắc: "equivalents" gồm 1-4 cách dịch tốt nhất từ phổ biến đến trang trọng; "hanzi" là chữ Hán giản thể chuẩn; "pinyin" có thanh điệu đầy đủ; "hanViet" viết HOA; mỗi mục có 1 ví dụ ngắn tự nhiên.`
+    `Quy tắc: "equivalents" gồm 1-4 cách dịch tốt nhất từ phổ biến đến trang trọng; "hanzi" là chữ Hán giản thể chuẩn; "traditional" chỉ ghi 1 dạng Phồn thể chuẩn duy nhất (không viết "妳/你", giữ nguyên "你"); "pinyin" có thanh điệu đầy đủ; "hanViet" viết HOA đúng âm Hán-Việt từng chữ (vd 很=NGẬN, KHÔNG dịch thuần Việt như "RẤT"); mỗi mục có 1 ví dụ ngắn tự nhiên.`
 };
 
 export function clampText(text: string, maxChars: number): string {
