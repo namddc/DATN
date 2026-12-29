@@ -580,18 +580,26 @@ class BilingualDictEngine {
     }
 
     // 3. Multi-word & curated Vietnamese disambiguation
-    const hasExactHsk15Pinyin = Boolean(hskPinyinSet?.has(qCompact));
     const biPinyinHits = this.byPinyinCompact.get(qCompact) || [];
+    // When input has spaces (e.g. "di an", "ba me"), only count Pinyin hits whose Hanzi length >= wordCount
+    // so 2-word Vietnamese phrases like "di an" ("đi ăn") never collide with 1-char Pinyin like "点" (diǎn)!
+    const matchedBiPinyinHits =
+      wordCount >= 2
+        ? biPinyinHits.filter((idx) => this.entries[idx].hanzi.length >= wordCount)
+        : biPinyinHits;
+    const hasExactHsk15Pinyin = wordCount === 1 && Boolean(hskPinyinSet?.has(qCompact));
     const hasCoreHskPinyin =
-      hasExactHsk15Pinyin || biPinyinHits.some((idx) => this.entries[idx].hskLevel >= 1 && this.entries[idx].hskLevel <= 4);
-    const hasAnyPinyin = hasCoreHskPinyin || biPinyinHits.length > 0;
+      hasExactHsk15Pinyin ||
+      matchedBiPinyinHits.some((idx) => this.entries[idx].hskLevel >= 1 && this.entries[idx].hskLevel <= 4);
+    const hasAnyPinyin = hasCoreHskPinyin || matchedBiPinyinHits.length > 0;
     const hasCuratedVi = this.curatedAccented.has(qLower) || this.curatedFlat.has(qFlat);
     const hasExactVi = this.viExactAccented.has(qLower) || this.viExactFlat.has(qFlat);
 
-    // E.g. "xin chao", "cam on", "tra sua": multi-word curated VN phrases win over rare non-HSK pinyin ("xinchao" 新潮)
+    // Multi-word space-separated queries without Pinyin tone marks: Vietnamese phrases win unless exact HSK 1-4 multi-char Pinyin (e.g. "ni hao", "xie xie")
     if (hasCuratedVi && wordCount >= 2 && !hasCoreHskPinyin) return 'vi-zh';
     if (hasCuratedVi && !hasAnyPinyin) return 'vi-zh';
     if (wordCount >= 2 && hasExactVi && !hasCoreHskPinyin) return 'vi-zh';
+    if (wordCount >= 2 && !hasCoreHskPinyin) return 'vi-zh';
     if (hasAnyPinyin) return 'zh-vi';
     if (hasExactVi || wordCount >= 3) return 'vi-zh';
 

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
-  ArrowLeftRight,
   BookOpen,
   BookmarkCheck,
   BookmarkPlus,
@@ -231,7 +230,6 @@ export function DictionaryPage() {
 
   const [queryInput, setQueryInput] = useState(urlQuery);
   const [resolvedDirection, setResolvedDirection] = useState<DictDirection>('zh-vi');
-  const [canSwitchDirection, setCanSwitchDirection] = useState(false);
   const [entry, setEntry] = useState<DictionaryEntry | null>(null);
   const [viZh, setViZh] = useState<ViToZhLookupResponse | null>(null);
   const [backViQuery, setBackViQuery] = useState<string | null>(null);
@@ -295,7 +293,6 @@ export function DictionaryPage() {
       if (seq !== lookupSeqRef.current) return;
       const resDir: DictDirection = res.direction || (res.viZh ? 'vi-zh' : 'zh-vi');
       setResolvedDirection(resDir);
-      setCanSwitchDirection(Boolean(res.canSwitchDirection));
       if (resDir === 'vi-zh' && res.viZh) {
         setViZh(res.viZh);
         setEntry(null);
@@ -500,33 +497,6 @@ export function DictionaryPage() {
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               Quay lại kết quả Việt → Trung cho "{backViQuery}"
-            </button>
-          </div>
-        )}
-
-        {/* Cross-direction switch hint for Latin / Pinyin / Vietnamese ambiguous queries */}
-        {!loading && (entry || viZh) && canSwitchDirection && (
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-white/80 border border-black/10 text-xs">
-            <span className="text-muted">
-              Đang tra theo chiều{' '}
-              <b className={resolvedDirection === 'vi-zh' ? 'text-celadon' : 'text-seal'}>
-                {resolvedDirection === 'vi-zh' ? 'Việt → Trung' : 'Trung → Việt'}
-              </b>{' '}
-              cho "<b className="text-ink font-han">{viZh?.query || entry?.query}</b>"
-            </span>
-            <button
-              type="button"
-              onClick={() =>
-                void performLookup(
-                  viZh?.query || entry?.query || queryInput,
-                  true,
-                  resolvedDirection === 'vi-zh' ? 'zh-vi' : 'vi-zh'
-                )
-              }
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-xuan border border-black/10 hover:border-celadon text-ink hover:text-celadon font-bold transition"
-            >
-              <ArrowLeftRight className="w-3.5 h-3.5" />
-              Chuyển sang {resolvedDirection === 'vi-zh' ? 'Trung → Việt (Pinyin)' : 'Việt → Trung'}
             </button>
           </div>
         )}
