@@ -8,6 +8,24 @@ interface CharacterStrokeData {
   radStrokes?: number[];
 }
 
+/**
+ * Fix hanzi-writer@3.x SPA/URL bug: hanzi-writer writes `clip-path="url(https://...#mask-N)"`,
+ * which breaks in Chrome whenever the URL has percent-encoded CJK query params (?q=%E5%B7%A5)
+ * or changes via React Router pushState — causing the 200px animation mask strokes to render
+ * completely unclipped as giant fat black blobs. Rewriting to local `url(#mask-N)` fixes it permanently.
+ */
+function fixSvgClipPaths(root: HTMLElement | null) {
+  if (!root) return;
+  const nodes = root.querySelectorAll('[clip-path]');
+  nodes.forEach((el) => {
+    const val = el.getAttribute('clip-path') || '';
+    const match = val.match(/#(mask-[^)"'\s]+)/);
+    if (match && val !== `url(#${match[1]})`) {
+      el.setAttribute('clip-path', `url(#${match[1]})`);
+    }
+  });
+}
+
 export function StrokeStepStrip({
   char,
   onStrokeCountLoaded
@@ -111,6 +129,7 @@ export function DictionaryStrokeWidget({
   const [activeStepIdx, setActiveStepIdx] = useState<number | null>(null);
 
   const canvasSize = compact ? 188 : 244;
+  const innerSvgSize = canvasSize - 4; // Account for border-2 (2px each side) so SVG sits 100% centered without clipping
 
   useEffect(() => {
     if (!char || !/^[\u4e00-\u9fff]$/.test(char)) {
@@ -153,12 +172,22 @@ export function DictionaryStrokeWidget({
   }, [char]);
 
   useEffect(() => {
-    if (!targetRef.current || !char || !/^[\u4e00-\u9fff]$/.test(char)) return;
-    targetRef.current.innerHTML = '';
-    const writer = HanziWriter.create(targetRef.current, char, {
-      width: canvasSize,
-      height: canvasSize,
-      padding: compact ? 12 : 16,
+    const container = targetRef.current;
+    if (!container || !char || !/^[\u4e00-\u9fff]$/.test(char)) return;
+    container.innerHTML = '';
+
+    const observer = new MutationObserver(() => fixSvgClipPaths(container));
+    observer.observe(container, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['clip-path']
+    });
+
+    const writer = HanziWriter.create(container, char, {
+      width: innerSvgSize,
+      height: innerSvgSize,
+      padding: compact ? 22 : 28,
       strokeAnimationSpeed: 1.15,
       delayBetweenStrokes: 180,
       strokeColor: '#14161F',
@@ -167,13 +196,26 @@ export function DictionaryStrokeWidget({
       drawingColor: '#D1342F',
       drawingWidth: 16,
       showOutline,
-      showCharacter: true
+      showCharacter: true,
+      onLoadCharDataSuccess: () => {
+        requestAnimationFrame(() => fixSvgClipPaths(container));
+      }
     });
     writerRef.current = writer;
+    fixSvgClipPaths(container);
+
     return () => {
+      observer.disconnect();
       writerRef.current = null;
     };
-  }, [char, canvasSize, compact, showOutline]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [char, innerSvgSize, compact]);
+
+  useEffect(() => {
+    if (!writerRef.current) return;
+    if (showOutline) writerRef.current.showOutline();
+    else writerRef.current.hideOutline();
+  }, [showOutline]);
 
   const handleAnimate = () => {
     setQuizActive(false);
@@ -219,16 +261,27 @@ export function DictionaryStrokeWidget({
     <div className="space-y-3.5">
       <div className="flex flex-col items-center gap-3">
         <div
-          className="relative mizige-seal border-2 border-seal/45 rounded-2xl overflow-hidden shadow-inner flex items-center justify-center touch-canvas bg-white"
+          className="relative border-2 border-seal/45 rounded-2xl overflow-hidden shadow-inner flex items-center justify-center touch-canvas bg-[#FFFDF9]"
           style={{ width: canvasSize, height: canvasSize }}
         >
+          {/* Crisp vector 米字格 (Mi-zi-ge) calligraphy guidelines */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 100 100"
+            className="pointer-events-none absolute inset-0 w-full h-full"
+          >
+            <line x1="0" y1="0" x2="100" y2="100" stroke="#D1342F" strokeOpacity="0.14" strokeWidth="0.6" strokeDasharray="3 3" />
+            <line x1="100" y1="0" x2="0" y2="100" stroke="#D1342F" strokeOpacity="0.14" strokeWidth="0.6" strokeDasharray="3 3" />
+            <line x1="50" y1="0" x2="50" y2="100" stroke="#D1342F" strokeOpacity="0.24" strokeWidth="0.7" strokeDasharray="3 2.5" />
+            <line x1="0" y1="50" x2="100" y2="50" stroke="#D1342F" strokeOpacity="0.24" strokeWidth="0.7" strokeDasharray="3 2.5" />
+          </svg>
           {loadErr ? (
-            <div className="font-serifhan text-7xl text-ink select-none">{char}</div>
+            <div lang="zh-CN" className="relative z-10 font-serifhan text-7xl text-ink select-none">{char}</div>
           ) : (
-            <div ref={targetRef} style={{ width: canvasSize, height: canvasSize }} className="touch-canvas" />
+            <div ref={targetRef} style={{ width: innerSvgSize, height: innerSvgSize }} className="relative z-10 touch-canvas" />
           )}
           {charData && (
-            <span className="absolute top-2 right-2 px-2 py-0.5 rounded-md bg-white/90 border border-black/10 text-[10px] font-extrabold text-ink tabular-nums shadow-sm">
+            <span className="pointer-events-none absolute top-1.5 right-1.5 z-20 px-1.5 py-0.5 rounded-md bg-white/90 border border-black/10 text-[10px] font-extrabold text-ink tabular-nums shadow-sm">
               {charData.strokes.length} nét
             </span>
           )}

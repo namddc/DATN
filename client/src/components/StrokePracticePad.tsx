@@ -44,21 +44,50 @@ export function StrokePracticePad({ hskLevel = 1 }: { hskLevel?: number }) {
   }, [hskLevel, levelKey, cumulativeTotal]);
 
   useEffect(() => {
-    if (!targetRef.current) return;
-    targetRef.current.innerHTML = '';
-    const writer = HanziWriter.create(targetRef.current, char, {
-      width: 260,
-      height: 260,
-      padding: 16,
+    const container = targetRef.current;
+    if (!container) return;
+    container.innerHTML = '';
+
+    const fixClips = () => {
+      container.querySelectorAll('[clip-path]').forEach((el) => {
+        const val = el.getAttribute('clip-path') || '';
+        const match = val.match(/#(mask-[^)"'\s]+)/);
+        if (match && val !== `url(#${match[1]})`) {
+          el.setAttribute('clip-path', `url(#${match[1]})`);
+        }
+      });
+    };
+
+    const observer = new MutationObserver(fixClips);
+    observer.observe(container, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['clip-path']
+    });
+
+    const writer = HanziWriter.create(container, char, {
+      width: 256,
+      height: 256,
+      padding: 26,
       strokeAnimationSpeed: 1,
       delayBetweenStrokes: 200,
       strokeColor: inkColor,
       radicalColor: '#D1342F',
       outlineColor: '#E2E8F0',
       showOutline: true,
-      showCharacter: true
+      showCharacter: true,
+      onLoadCharDataSuccess: () => {
+        requestAnimationFrame(fixClips);
+      }
     });
     writerRef.current = writer;
+    fixClips();
+
+    return () => {
+      observer.disconnect();
+      writerRef.current = null;
+    };
   }, [char, inkColor]);
 
   const totalCharPages = Math.max(1, Math.ceil(poolChars.length / CHARS_PER_PAGE));

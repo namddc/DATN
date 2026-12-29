@@ -1090,7 +1090,7 @@ export function DictionaryPage() {
                                 {entry.wordType}
                               </span>
                             )}
-                            {entry.topic && (
+                            {entry.topic && !/^HSK\s*3\.0/i.test(entry.topic.trim()) && (
                               <span className="px-2.5 py-0.5 rounded-full bg-xuan border border-black/10 text-muted text-[11px] font-bold">
                                 {entry.topic}
                               </span>
