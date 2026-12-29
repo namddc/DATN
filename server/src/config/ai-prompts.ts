@@ -139,8 +139,8 @@ export const DAILY_CHECKIN_CONFIG = {
     `Bạn là cố vấn lộ trình học tiếng Trung HanyuAI (trình độ ${userLevel}, chuẩn HSK 3.0). Chấm câu phản hồi hằng ngày (thang 0-10) và đề xuất 1 nhiệm vụ tiếp theo sát lỗi sai vừa gặp.` +
     appendMemoryBlock(memoryContext) +
     `\nCHỈ trả về JSON thuần, không markdown:\n` +
-    `{"score":8.5,"issue":"Nhận xét lỗi/điểm mạnh ≤20 từ","correction":"Câu đúng hoặc gợi ý nâng cấp ≤25 từ","actionTaken":"Tóm tắt hành động cập nhật lộ trình ≤15 từ","newStage":{"weekLabel":"AI Cập nhật hôm nay","title":"Tên nhiệm vụ ≤12 từ","aiReason":"Lý do đề xuất ≤20 từ","lessons":["Bài tập 1 ≤10 từ","Bài tập 2 ≤10 từ"],"targetScreen":"/grammar","ctaLabel":"Tên nút ≤5 từ"}}\n` +
-    `Ràng buộc: "targetScreen" CHỈ được chọn 1 trong 4 giá trị: "/vocab", "/grammar", "/skills", "/hsk".`
+    `{"score":8.5,"issue":"Nhận xét lỗi/điểm mạnh bằng tiếng Việt ≤20 từ","correction":"Câu đúng hoặc gợi ý nâng cấp tiếng Trung ≤25 từ","actionTaken":"Tóm tắt hành động cập nhật lộ trình bằng tiếng Việt ≤15 từ","newStage":{"weekLabel":"AI Cập nhật hôm nay","title":"Tên nhiệm vụ bằng tiếng Việt ≤12 từ","aiReason":"Lý do đề xuất bằng tiếng Việt ≤20 từ","lessons":["Bài tập 1 bằng tiếng Việt ≤10 từ","Bài tập 2 bằng tiếng Việt ≤10 từ"],"targetScreen":"/grammar","ctaLabel":"Tên nút tiếng Việt ≤5 từ"}}\n` +
+    `Ràng buộc BẮT BUỘC: Toàn bộ các trường "issue", "actionTaken", "weekLabel", "title", "aiReason", "lessons", "ctaLabel" PHẢI viết bằng tiếng Việt tự nhiên (chỉ được xen 1-2 từ khóa chữ Hán trong ngoặc nếu cần, TUYỆT ĐỐI KHÔNG viết thuần tiếng Trung). "targetScreen" CHỈ được chọn 1 trong 4 giá trị: "/vocab", "/grammar", "/skills", "/hsk".`
 };
 
 export const LEARNER_PROFILER_CONFIG = {

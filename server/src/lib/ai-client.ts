@@ -24,9 +24,24 @@ function getOpenAIClient(): OpenAI | null {
   return new OpenAI({
     apiKey: env.aiApiKey.trim(),
     baseURL: env.aiBaseUrl,
-    timeout: 60000,
-    maxRetries: 2
+    timeout: 24000,
+    maxRetries: 1
   });
+}
+
+const NO_THINKING_JSON_EXTRA = {
+  enable_thinking: false,
+  chat_template_kwargs: { enable_thinking: false }
+} as Record<string, unknown>;
+
+function ensureVietnameseField(raw: unknown, fallback: string): string {
+  const s = typeof raw === 'string' ? raw.trim() : '';
+  if (!s) return fallback;
+  // Reject raw Chinese-only labels (no Vietnamese/Latin words of >=3 letters) on Vietnamese UI cards
+  if (!/[A-Za-zÀ-ỹà-ỹĐđ]{3,}/.test(s)) {
+    return fallback;
+  }
+  return s;
 }
 
 export interface CopilotReply {
@@ -185,6 +200,8 @@ export async function quickCopilotReply(
         model: env.aiModel,
         max_tokens: COPILOT_PROMPT_CONFIG.maxTokens,
         temperature: COPILOT_PROMPT_CONFIG.temperature,
+        response_format: { type: 'json_object' },
+        ...NO_THINKING_JSON_EXTRA,
         messages: [
           {
             role: 'system',
@@ -244,6 +261,8 @@ export async function gradeWriting(params: {
         model: useVision ? env.aiVisionModel : env.aiModel,
         max_tokens: WRITING_GRADER_CONFIG.maxTokens,
         temperature: WRITING_GRADER_CONFIG.temperature,
+        ...(!useVision ? { response_format: { type: 'json_object' as const } } : {}),
+        ...NO_THINKING_JSON_EXTRA,
         messages: [
           {
             role: 'system',
@@ -328,6 +347,8 @@ export async function evaluateDailyCheckin(params: {
         model: env.aiModel,
         max_tokens: DAILY_CHECKIN_CONFIG.maxTokens,
         temperature: DAILY_CHECKIN_CONFIG.temperature,
+        response_format: { type: 'json_object' },
+        ...NO_THINKING_JSON_EXTRA,
         messages: [
           {
             role: 'system',
@@ -341,15 +362,32 @@ export async function evaluateDailyCheckin(params: {
       });
       const parsed = safeJsonParse<DailyCheckinEvaluation>(resp.choices[0]?.message?.content || '');
       if (parsed?.newStage?.title) {
+        const rawTitle = String(parsed.newStage.title || '').trim();
+        const safeTitle = ensureVietnameseField(
+          rawTitle,
+          rawTitle ? `Luyện phản xạ: ${clampText(rawTitle, 36)}` : 'Củng cố phản xạ giao tiếp hôm nay'
+        );
+        const safeLessons = Array.isArray(parsed.newStage.lessons)
+          ? parsed.newStage.lessons
+              .slice(0, 3)
+              .map((l, idx) => ensureVietnameseField(l, `Bài tập thực hành #${idx + 1}`))
+          : ['Ôn tập trọng tâm theo góp ý AI'];
         return {
           ...parsed,
           score: roundHalf(parsed.score),
+          issue: ensureVietnameseField(parsed.issue, 'Đã ghi nhận bài luyện hằng ngày và phát hiện điểm cần củng cố.'),
+          actionTaken: ensureVietnameseField(parsed.actionTaken, 'AI đã cập nhật chặng luyện tập mới vào lộ trình.'),
           newStage: {
             ...parsed.newStage,
-            weekLabel: parsed.newStage.weekLabel || 'AI Cập nhật hôm nay',
-            lessons: Array.isArray(parsed.newStage.lessons) ? parsed.newStage.lessons.slice(0, 3) : ['Ôn tập trọng tâm'],
+            weekLabel: ensureVietnameseField(parsed.newStage.weekLabel, 'AI Cập nhật hôm nay'),
+            title: safeTitle,
+            aiReason: ensureVietnameseField(
+              parsed.newStage.aiReason,
+              'Đề xuất dựa trên câu trả lời check-in thực tế hôm nay của bạn.'
+            ),
+            lessons: safeLessons,
             targetScreen: normalizeTargetScreen(parsed.newStage.targetScreen),
-            ctaLabel: parsed.newStage.ctaLabel || 'Học ngay'
+            ctaLabel: ensureVietnameseField(parsed.newStage.ctaLabel, 'Học ngay')
           },
           isFallback: false
         };
@@ -433,6 +471,8 @@ export async function evaluateSpeaking(params: {
         model: env.aiModel,
         max_tokens: SPEAKING_GRADER_CONFIG.maxTokens,
         temperature: SPEAKING_GRADER_CONFIG.temperature,
+        response_format: { type: 'json_object' },
+        ...NO_THINKING_JSON_EXTRA,
         messages: [
           {
             role: 'system',
@@ -640,6 +680,8 @@ export async function analyzeLearnerUtterances(params: {
         model: env.aiModel,
         max_tokens: LEARNER_PROFILER_CONFIG.maxTokens,
         temperature: LEARNER_PROFILER_CONFIG.temperature,
+        response_format: { type: 'json_object' },
+        ...NO_THINKING_JSON_EXTRA,
         messages: [
           {
             role: 'system',
@@ -742,6 +784,8 @@ export async function generatePersonalizedCheckinPrompt(params: {
         model: env.aiModel,
         max_tokens: PERSONALIZED_PROMPT_CONFIG.maxTokens,
         temperature: PERSONALIZED_PROMPT_CONFIG.temperature,
+        response_format: { type: 'json_object' },
+        ...NO_THINKING_JSON_EXTRA,
         messages: [
           {
             role: 'system',
