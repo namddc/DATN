@@ -26,7 +26,7 @@ import {
 import { AiVoiceCallModal, VoiceTurnResponse } from '../components/AiVoiceCallModal';
 import { Layout } from '../components/Layout';
 import { useApp } from '../context/AppContext';
-import { apiFetch, apiFetchCached, getCachedApi, streamAiMessage } from '../lib/api';
+import { apiFetch, apiFetchCached, getCachedApi, invalidateApiCache, streamAiMessage } from '../lib/api';
 import {
   ChineseRecognitionHandle,
   isSpeechRecognitionSupported,
@@ -651,6 +651,7 @@ export function AiTutorPage() {
         },
         (done) => {
           setMessages((prev) => prev.map((m) => (m.id === tempAiId ? done.message : m)));
+          invalidateApiCache(['/ai/sessions'], false);
           if (done.sessionTitle) {
             setSessions((prev) =>
               prev.map((s) =>
@@ -988,8 +989,9 @@ export function AiTutorPage() {
                   }
 
                   if (m.role === 'user') {
-                    const hasStoredImageTag = !m.imageUrl && m.content.startsWith(IMAGE_TAG_PREFIX);
-                    const displayText = hasStoredImageTag
+                    const startsWithImageTag = m.content.startsWith(IMAGE_TAG_PREFIX);
+                    const hasStoredImageTag = !m.imageUrl && startsWithImageTag;
+                    const displayText = startsWithImageTag
                       ? m.content.slice(IMAGE_TAG_PREFIX.length).trim()
                       : m.content;
 

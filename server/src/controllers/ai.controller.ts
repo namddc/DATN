@@ -163,7 +163,14 @@ export const aiController = {
         : '[Ảnh đính kèm] Hãy đọc và giải thích nội dung tiếng Trung trong ảnh này.'
       : userText;
 
-    await aiRepository.addMessage(session.id, 'user', storedUserContent);
+    await aiRepository.addMessage(
+      session.id,
+      'user',
+      storedUserContent,
+      null,
+      null,
+      hasImage ? parsed.data.imageBase64 ?? null : null
+    );
 
     let updatedTitle: string | undefined;
     const isGenericTitle =

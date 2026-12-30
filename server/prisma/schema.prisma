@@ -264,6 +264,7 @@ model ChatMessage {
   content      String
   hanzi        String?
   pinyin       String?
+  imageUrl     String?
   rating       Int?
   feedbackNote String?
   createdAt    DateTime @default(now())

@@ -85,10 +85,24 @@ export const aiRepository = {
     });
   },
 
-  addMessage(sessionId: string, role: string, content: string, hanzi?: string | null, pinyin?: string | null) {
+  addMessage(
+    sessionId: string,
+    role: string,
+    content: string,
+    hanzi?: string | null,
+    pinyin?: string | null,
+    imageUrl?: string | null
+  ) {
     return prisma.$transaction([
       prisma.chatMessage.create({
-        data: { sessionId, role, content, hanzi: hanzi ?? null, pinyin: pinyin ?? null }
+        data: {
+          sessionId,
+          role,
+          content,
+          hanzi: hanzi ?? null,
+          pinyin: pinyin ?? null,
+          imageUrl: imageUrl ?? null
+        }
       }),
       prisma.chatSession.update({
         where: { id: sessionId },
